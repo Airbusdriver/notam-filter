@@ -5,6 +5,7 @@ import { renderRouteCheck } from './route-view.js';
 import { parseFuel } from './fuel.js';
 import { renderFuel } from './fuel-view.js';
 import { parseInit } from './init.js';
+import { findInitClimb, SEOUL_INIT_CLIMB_SRC } from './depclimb.js';
 import { renderInit } from './init-view.js';
 import { parseMel } from './mel.js';
 import { renderMel } from './mel-view.js';
@@ -20,7 +21,7 @@ import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.min.mjs', import.meta.url).href;
-const APP_VERSION = '1.12.1';
+const APP_VERSION = '1.13.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -188,6 +189,7 @@ function render() {
   const fir = Object.entries(ctx.firWin).filter(([k]) => (ofp.eet || []).some(e => e.fir === k) || k === (ofp.pkgFirs || [])[0])
     .sort((a, b) => a[1][0][0] - b[1][0][0]);
   const tkoSet = validHHMM(state.tko || '');
+  const ic = findInitClimb(ofp);
   const plannedZ = ofp.etd != null ? fmtZ(ofp.etd, false).slice(0, 4) : '';
   let h = '';
   for (const w of ofp.warnings || []) h += `<div class="warn">${esc(w)}</div>`;
@@ -204,6 +206,7 @@ function render() {
       <span class="kv">ALTN <b>${esc(ofp.altn || '—')}</b></span>
       <span class="kv">CFP PLAN <b>${esc(ofp.cfpPlan || '—')}</b></span>
       <span class="kv">비행시간 <b>${ofp.flightMin != null ? `${Math.floor(ofp.flightMin / 60)}:${String(ofp.flightMin % 60).padStart(2, '0')}` : '—'}</b></span>
+      ${ic ? `<span class="kv" title="${esc(SEOUL_INIT_CLIMB_SRC)}">INITIAL 상승 <b>FL${ic.fl}</b> <span class="note">${esc(ic.fix)}</span></span>` : ''}
     </div>
     <div class="firs">${fir.map(([k, w]) => `<span class="chip"><b>${k}</b> ${w.map(x => fmtZ(x[0], false)).join('/')}</span>`).join('')}</div>
     <div class="route">${esc(ofp.item15 || '')}</div>
@@ -219,7 +222,7 @@ function render() {
     <input id="q" type="search" placeholder="검색 (ID·지점·단어)" value="${esc(state.q)}" style="width:190px">
     <div class="seg" id="view">${[['both', '해석+원문'], ['ko', '해석'], ['raw', '원문']].map(([k, l]) => `<button data-v="${k}" class="${state.view === k ? 'on' : ''}">${l}</button>`).join('')}</div>`}
   </div>`;
-  h += isSr ? `<div id="sr">${renderSr(sr, ctx)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isMel ? `<div id="mel">${renderMel(mel)}</div>` : isInit ? `<div id="init">${renderInit(it, ofp)}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx)}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : `<div id="list">${renderList()}</div>`;
+  h += isSr ? `<div id="sr">${renderSr(sr, ctx)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isMel ? `<div id="mel">${renderMel(mel)}</div>` : isInit ? `<div id="init">${renderInit(it, ofp, findInitClimb(ofp))}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx)}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : `<div id="list">${renderList()}</div>`;
   h += `<p class="note noprint" style="margin-top:20px">규칙 기반 자동 분류·해석입니다. 공식 브리핑을 대신하지 않으며, '검토'·'제외' 항목도 최종 확인은 원문으로 하세요. · v${APP_VERSION}/${CORE_VERSION}</p>`;
   el.innerHTML = h;
 
