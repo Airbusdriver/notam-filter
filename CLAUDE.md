@@ -20,7 +20,7 @@
 ## 저장소와 배포
 - 저장소: https://github.com/Airbusdriver/notam-filter (main 브랜치 루트)
 - 웹 주소: https://airbusdriver.github.io/notam-filter/
-- 현재 버전: v1.17.0 (2026-12-05, NOTAM 그룹 머리 접기/펼치기) — v1.16.1 FPL EET 읽기 수정, v1.16.0 출발·도착·교체 탭 ETD/ETA/교체공항 ETA 고정 칩, v1.14.1 탭 줄 순서 OFP(위)→NOTAM(아래), v1.14.0 FIR 칩 이동·개수 뱃지·상단 고정·맨 위로 버튼, v1.13.1 INIT 순항고도 FPL 15항 기준 / 이전 v1.12.1 (2026-11-20) — 탭을 NOTAM / OFP 두 줄로 정리 (v1.12.0 SR 탭, v1.11.3 아이콘 OFP, v1.11.2 앱 이름 "OFP SUMMARY", 저장소·주소는 notam-filter 그대로)
+- 현재 버전: v1.17.1 (2026-12-05, 정보줄 3줄 재배치 + 등록부호) — v1.17.0 NOTAM 그룹 머리 접기/펼치기, v1.16.1 FPL EET 읽기 수정, v1.16.0 출발·도착·교체 탭 ETD/ETA/교체공항 ETA 고정 칩, v1.14.1 탭 줄 순서 OFP(위)→NOTAM(아래), v1.14.0 FIR 칩 이동·개수 뱃지·상단 고정·맨 위로 버튼, v1.13.1 INIT 순항고도 FPL 15항 기준 / 이전 v1.12.1 (2026-11-20) — 탭을 NOTAM / OFP 두 줄로 정리 (v1.12.0 SR 탭, v1.11.3 아이콘 OFP, v1.11.2 앱 이름 "OFP SUMMARY", 저장소·주소는 notam-filter 그대로)
 - 오프라인 주의: 주소는 반드시 끝에 / 를 붙인 https://airbusdriver.github.io/notam-filter/ 로 연다. / 없는 주소는 서비스워커 범위 밖이라 오프라인에서 열리지 않는다(GitHub 리디렉트가 온라인에서만 동작).
 - **반영 방식(사용자 결정):** 앱 동작에 영향이 없는 변경(CLAUDE.md·README·.gitignore 등 문서·설정)은 PR 없이 main에 바로 올린다. 앱 코드(HTML·JS·sw.js 등)를 바꾸는 변경은 브랜치에서 PR을 열어 사용자 확인을 받은 뒤 합친다.
 - **업데이트 규칙:** 파일을 수정하면 `sw.js`의 `VERSION` 값을 올려야 설치된 홈 화면 앱이 새 버전을 받는다. 새 파일은 `sw.js`의 `FILES`에도 추가한다.
@@ -48,8 +48,8 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식)를 열면 FPL
 - **그룹 접기/펼치기(v1.17.0):** NOTAM 목록의 그룹 머리(FIR·공항)를 누르면 그 그룹 카드를 접고 펼친다(▾/▸, 높이 44px, 개수는 접어도 표시). 접은 상태는 탭마다 따로 기억하고(state.grpClosed, 키 `탭|그룹`) 새 OFP를 열면 초기화. 접힌 FIR을 FIR 칩으로 이동하면 자동으로 펼친다. 검색 중에는 전부 펼쳐 보이고 접기는 비활성, 인쇄할 때는 모두 펼친다(beforeprint/afterprint). Enter·Space로도 동작
 - **EET 읽기 규칙(v1.16.1):** EET/ 항목에는 FIR 코드 외에 지점 이름(EMRON0200)·좌표(160E0252)·ADIZ0820 같은 항목이 섞인다. 다음 18항 키워드(SEL/ RMK/ …) 앞까지 전부 읽고, FIR 시간창에는 영문 4글자 코드만 쓴다(ADIZ는 제외). 지점·좌표 항목에서 읽기를 멈추면 뒤쪽 FIR이 빠진다
 
-## 메인 정보줄 (v1.8.1 ~ v1.11.0)
-- 순서: 편명 구간 [비행 종류] · 날짜 · ETD · 이륙 [입력칸] · ETA · ALTN · CFP PLAN · 비행시간
+## 메인 정보줄 (v1.8.1 ~ v1.17.1)
+- **v1.17.1 배치(3줄):** ① 편명 구간 [비행 종류] [등록부호 HLxxxx] / ② 날짜 · ETD · 이륙 [입력칸] · ETA · 비행시간 (시간 줄) / ③ ALTN · CFP PLAN · INITIAL 상승 (운항 정보 줄). 등록부호는 DISPATCH RELEASE의 "I HEREBY RELEASE THE FLIGHT …, HL7771, ETD"에서 읽고(mel.js의 reg), 없으면 표시하지 않는다
 - 비행 종류: OFP 첫 장 `ATTN CAPT.  7771  REFILE` 줄의 끝 단어(EDTO, REFILE, 또는 둘 다). 없으면 표시하지 않는다.
 - **CFP PLAN 번호를 표시한다** (`CFP PLAN 7445` 줄). 노선코드(R13/NR14)는 화면에서 빼고 INIT CPNY RTE와 회사 영향노선 판정에만 쓴다.
 - 이륙 입력칸(UTC HHMM): 값을 넣으면 navlog 누적시간을 그 시각부터 적용해서 지점 ETO, FIR 시간, ETA, NOTAM 판정, EDTO/REFILE 탭 시각을 다시 계산한다. 비우면 OFP 계획 ETD를 쓴다. 같은 OFP를 다시 열면 입력값을 유지하고, 새 OFP를 열면 초기화한다. '계획으로' 버튼으로 되돌린다. 잘못된 값은 빨간 칸으로 표시하고 계산에 반영하지 않는다.
