@@ -1,5 +1,7 @@
 // core.js — OFP / NOTAM 파싱과 경로 기반 필터 (DOM 없음, 브라우저·Node 공용)
 export const CORE_VERSION = '1.1.0';
+// EET/에 FIR처럼 4글자로 적히지만 FIR이 아닌 구역 이름
+const EET_NOT_FIR = new Set(['ADIZ']);
 
 const MON = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11 };
 const MIN = 60000, HOUR = 3600000, DAY = 86400000;
@@ -193,8 +195,13 @@ export function parseOFP(L) {
   // EET
   f.eet = [];
   if (f.item18) {
-    const em = /EET\/((?:\s*[A-Z]{4}\d{4})+)/.exec(f.item18);
-    if (em) for (const tk of em[1].trim().split(/\s+/)) f.eet.push({ fir: tk.slice(0, 4), min: +tk.slice(4, 6) * 60 + +tk.slice(6, 8) });
+    // EET/ 항목은 FIR 코드(4글자)뿐 아니라 지점 이름(EMRON)·좌표(160E)·ADIZ 같은 항목도 섞여 있다(예: EET/RJJJ0039 EMRON0200 160E0252 KZAK0319 ... ADIZ0820 KZOA0839).
+    // 다음 18항 키워드(SEL/ RMK/ 등) 앞까지 읽고, FIR 코드로 보이는 항목(영문 4글자, ADIZ 제외)만 FIR 시간창에 쓴다. 지점·좌표 항목에서 멈추면 뒤쪽 FIR이 빠진다
+    const em = /EET\/([\s\S]+?)(?=\s+[A-Z]{2,5}\/|$)/.exec(f.item18);
+    if (em) for (const tk of em[1].trim().split(/\s+/)) {
+      const m = /^([A-Z0-9]{2,7}?)(\d{2})(\d{2})$/.exec(tk);
+      if (m && /^[A-Z]{4}$/.test(m[1]) && !EET_NOT_FIR.has(m[1])) f.eet.push({ fir: m[1], min: +m[2] * 60 + +m[3] });
+    }
     const rf = /RIF\/([A-Z0-9 ]+?)(?:\s+[A-Z]{3,4}\/|$)/.exec(f.item18);
     if (rf) f.rif = rf[1].trim().split(/\s+/);
     const dof = /DOF\/(\d{2})(\d{2})(\d{2})/.exec(f.item18);
