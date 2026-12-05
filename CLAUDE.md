@@ -20,7 +20,7 @@
 ## 저장소와 배포
 - 저장소: https://github.com/Airbusdriver/notam-filter (main 브랜치 루트)
 - 웹 주소: https://airbusdriver.github.io/notam-filter/
-- 현재 버전: v1.19.0 (2026-12-05, 지도 탭 — 오프라인 지도, 배경 레이어는 mapdata/ 별도 파일) — v1.18.0 NOTAM 그룹 모두 접기/모두 펼치기, v1.17.1 정보줄 3줄 재배치 + 등록부호, v1.17.0 NOTAM 그룹 머리 접기/펼치기, v1.16.1 FPL EET 읽기 수정, v1.16.0 출발·도착·교체 탭 ETD/ETA/교체공항 ETA 고정 칩, v1.14.1 탭 줄 순서 OFP(위)→NOTAM(아래), v1.14.0 FIR 칩 이동·개수 뱃지·상단 고정·맨 위로 버튼, v1.13.1 INIT 순항고도 FPL 15항 기준 / 이전 v1.12.1 (2026-11-20) — 탭을 NOTAM / OFP 두 줄로 정리 (v1.12.0 SR 탭, v1.11.3 아이콘 OFP, v1.11.2 앱 이름 "OFP SUMMARY", 저장소·주소는 notam-filter 그대로)
+- 현재 버전: v1.19.1 (2026-12-05, 지도에서 NOTAM 누르면 해석·원문 전체 표시) — v1.19.0 지도 탭(배경 레이어는 mapdata/ 별도 파일), v1.18.0 NOTAM 그룹 모두 접기/모두 펼치기, v1.17.1 정보줄 3줄 재배치 + 등록부호, v1.17.0 NOTAM 그룹 머리 접기/펼치기, v1.16.1 FPL EET 읽기 수정, v1.16.0 출발·도착·교체 탭 ETD/ETA/교체공항 ETA 고정 칩, v1.14.1 탭 줄 순서 OFP(위)→NOTAM(아래), v1.14.0 FIR 칩 이동·개수 뱃지·상단 고정·맨 위로 버튼, v1.13.1 INIT 순항고도 FPL 15항 기준 / 이전 v1.12.1 (2026-11-20) — 탭을 NOTAM / OFP 두 줄로 정리 (v1.12.0 SR 탭, v1.11.3 아이콘 OFP, v1.11.2 앱 이름 "OFP SUMMARY", 저장소·주소는 notam-filter 그대로)
 - 오프라인 주의: 주소는 반드시 끝에 / 를 붙인 https://airbusdriver.github.io/notam-filter/ 로 연다. / 없는 주소는 서비스워커 범위 밖이라 오프라인에서 열리지 않는다(GitHub 리디렉트가 온라인에서만 동작).
 - **반영 방식(사용자 결정):** 앱 동작에 영향이 없는 변경(CLAUDE.md·README·.gitignore 등 문서·설정)은 PR 없이 main에 바로 올린다. 앱 코드(HTML·JS·sw.js 등)를 바꾸는 변경은 브랜치에서 PR을 열어 사용자 확인을 받은 뒤 합친다.
 - **업데이트 규칙:** 파일을 수정하면 `sw.js`의 `VERSION` 값을 올려야 설치된 홈 화면 앱이 새 버전을 받는다. 새 파일은 `sw.js`의 `FILES`에도 추가한다.
@@ -69,12 +69,13 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식)를 열면 FPL
 
 ## 지도 탭 (v1.19.0, map.js · map-view.js · mapdata/) — NOTAM 줄 맨 오른쪽
 - 표시: OFP 항로(지점 사이는 대권), 지점·ETO, 출발·도착·교체 공항(NOTAM 개수), 본문에서 좌표가 읽힌 FIR/ENR NOTAM 도형(원·다각형·선). 색: 관련 빨강 / 검토 노랑 / 제외 회색(칩으로 켜고 끔). 리스트의 초록 관련 칩과 색이 다르다(지도 색은 index.html의 `--mp-rel`). 이륙시간 입력이 ETO·판정에 반영된다
-- 조작: 핀치·드래그·휠·＋/－/항로 전체 보기·두 번 눌러 확대. 선 두께는 CSS 변수 `--ik`(=1/k)로 화면에서 일정. 도형을 누르면 아래 패널에 요약·유효기간·고도·"전체 탭에서 보기"
+- 조작: 핀치·드래그·휠·＋/－/항로 전체 보기·두 번 눌러 확대. 선 두께는 CSS 변수 `--ik`(=1/k)로 화면에서 일정. 도형을 누르면 아래 패널에 목록 카드와 같은 내용(요약·전문 해석·직역/번역 파일·메타·영문 디코딩·원문)이 열린다(v1.19.1, app.js의 cardBody 공용). 패널의 해석/원문/둘 다 버튼은 목록의 보기 설정(nf.view)과 같이 바뀐다. 누르면 패널이 보이도록 스크롤하고, "전체 탭에서 보기" 버튼도 있다
 - 좌표가 없는 NOTAM은 그리지 않고 화면에 안내한다(경로·FIR 탭에서 확인). 참고용이며 항법에는 쓰지 않는다
 - **배경 지도 데이터(mapdata/):** 해안선(land)·호수(lakes)·국경선(borders)·FIR 경계(fir)를 레이어마다 따로 파일로 둔다(0.01° 정수 델타 인코딩). `mapdata/manifest.js`가 {layer, file, minK, credit} 목록이고, 같은 layer에 파일이 여러 개면 확대할수록 정밀한 파일로 바뀐다(LOD). 목록이 비면 격자 위에 항로·NOTAM만 그린다
 - 파일 만들기: `node tools/build-mapdata.mjs <land|lakes|borders|fir> <입력.geojson> <이름> [--minK=N] [--credit="출처"] [--tol=0.02]` → mapdata/<이름>.js와 manifest 갱신. **새 파일은 sw.js FILES에 추가하고 VERSION을 올린다.** 레이어 하나만 다시 만들어 교체할 수 있다
 - 기기 밖으로 데이터를 보내지 않는다(온라인 배경 지도는 만들지 않기로 함). FIR 경계 데이터는 출처·라이선스를 확인하고 참고용으로 표시한다
 - 검증(v1.19.0, 간이 OFP PDF·헤드리스 Chrome 1180×820): 탭이 NOTAM 줄에 보임, 항로·도형·공항 표시, ＋/－/전체 보기·이동·휠 확대, 탭 왕복 후 시야 유지, 이륙 0610 입력 시 ETO 라벨 변경·관련 4→3, 합성 GeoJSON으로 만든 land·borders 파일 로드, 콘솔 오류·외부 요청 없음. **실제 배경 데이터와 iPad Safari/Chrome 실기 확인은 아직**
+- v1.19.1 확인(간이 OFP PDF): 도형 탭 → 해석·메타·디코딩·원문 표시, 원문 버튼 → 해석 숨김·원문만, 목록 탭 카드 정상, 콘솔 오류 없음
 
 ## 항로 대조 탭 (v1.5.x, route.js · route-view.js)
 - 비교 대상: OFP 상단 company route 문자열(`RKSI..NOPIK Y697 … DEBH2B EDDF` 형식) ↔ ATS FPL 15항

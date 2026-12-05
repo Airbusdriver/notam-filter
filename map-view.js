@@ -313,10 +313,11 @@ export async function bindMap(root, M, ms, hooks) {
     const r = svg.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, now = Date.now();
     if (lastTap && now - lastTap.t < 320 && Math.hypot(px - lastTap.x, py - lastTap.y) < 24) { lastTap = null; zoomAt(px, py, 2.2); return; }
     lastTap = { t: now, x: px, y: py };
-    if (t) { ms.sel = ms.sel === t.dataset.sel ? null : t.dataset.sel; schedule(); showDetail(); }
+    if (t) { ms.sel = ms.sel === t.dataset.sel ? null : t.dataset.sel; schedule(); showDetail(); if (ms.sel) det.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
     else { ms.sel = null; schedule(); const y = (py - ms.ty) / ms.k, x = (px - ms.tx) / ms.k; showDetail([unmercY(y), x]); }
   });
   det.onclick = e => {
+    const vb = e.target.closest('.mp-vw button'); if (vb) { hooks.setView(vb.dataset.v); showDetail(); return; }
     if (e.target.closest('.mp-open')) { const b = e.target.closest('.mp-open'); if (b.dataset.ap) hooks.openAirport(); else hooks.openList(b.dataset.k); }
   };
 
