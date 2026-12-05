@@ -105,6 +105,14 @@ html.night .totop{color:#000}
 .c-rel{background:var(--rel-bg);color:var(--rel)}.c-rev{background:var(--rev-bg);color:var(--rev)}.c-exc{background:var(--exc-bg);color:var(--exc)}
 .grp{margin:18px 2px 8px;font-size:13px;font-weight:700;color:var(--muted);display:flex;gap:8px;align-items:center}
 .grp .ln{flex:1;height:1px;background:var(--line)}
+/* 그룹 머리 접기/펼치기 (v1.17.0) — 손가락으로 누르기 좋게 44px */
+.grp[data-g]{cursor:pointer;min-height:44px;margin-top:8px;padding:0 4px;border-radius:10px;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+.grp[data-g]:active{background:var(--soft)}
+.grp[data-g]:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.grp.dis{cursor:default}.grp.dis:active{background:transparent}
+.grp .gchev{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;background:var(--soft);border:1px solid var(--line);font-size:14px;color:inherit;transition:transform .15s}
+.grp.closed .gchev{transform:rotate(-90deg)}
+.grp.dis .gchev{opacity:.4}
 .card{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
 .card.relevant{border-left-color:var(--rel)}.card.review{border-left-color:var(--rev)}.card.excluded{border-left-color:var(--exc);opacity:.92}
 .ch{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:10px 14px 4px}
@@ -239,7 +247,8 @@ html.night .fm-title{background:#3a1512;color:#e05a48}
 @media print{.fm{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 @media print{.rc-t tr.st-bad td{background:#fde4e1!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 @media print{
-  header,.toolbar,.noprint,.totop,details.gl summary{display:none!important}
+  header,.toolbar,.noprint,.totop,details.gl summary,.grp .gchev{display:none!important}
+  .grp[data-g]{min-height:0}
   body{background:#fff;color:#000;font-size:11px}
   .card{break-inside:avoid;border-color:#999}
   .card.compact .body{display:grid}
