@@ -23,7 +23,7 @@ import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.min.mjs', import.meta.url).href;
-const APP_VERSION = '1.15.1';
+const APP_VERSION = '1.16.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -228,7 +228,16 @@ function render() {
     <div class="note" style="margin-top:6px">${esc(state.name)} ·${state.readMs ? ` PDF 읽기 ${(state.readMs / 1000).toFixed(1)}초 ·` : ''} 항법점 ${ofp.wpts.length}개 · 항로 ${ofp.airways.size}개 · NOTAM ${notams.length}건 · 판정 ${state.ms}ms · 판정 폭 ${settings.bufferNM}NM · 시간여유 −${settings.before}/+${settings.after}분</div>
   </div>`;
   // FIR 칩: 본문에는 전체를 줄바꿈으로 보여주고, 아래로 스크롤하면 같은 칩이 한 줄 바(상단 고정)로 따라온다. 누르면 해당 FIR NOTAM으로 이동
-  if (fir.length) {
+  // 출발·도착·교체 탭: FIR 칩 대신 ETD · ETA · 교체공항 ETA 칩을 헤더 아래에 고정(sticky)으로 보여준다 (교체공항 ETA = ETA + OFP ALTN 비행시간, 값이 없으면 —)
+  if (state.tab === 'airport') {
+    const am = state.wx && state.wx.altnMin != null ? state.wx.altnMin : null;
+    const apChip = (lbl, ic, t, tip) => `<span class="chip apchip${t == null ? ' dim' : ''}" title="${esc(tip)}"><span class="apl">${lbl}</span> <b>${esc(ic || '—')}</b> <span class="apt">${t == null ? '—' : fmtZ(t, false)}</span></span>`;
+    h += `<div class="apbar" id="apbar">
+      ${apChip('ETD', ofp.dep, ctx.etd, tkoSet ? '이륙시간 입력 기준' : 'OFP 계획 ETD')}
+      ${apChip('ETA', ofp.dest, ctx.eta, tkoSet ? '이륙시간 입력 기준' : 'OFP 계획 ETA')}
+      ${apChip('ALTN ETA', ofp.altn, ofp.altn && am != null ? ctx.eta + am * 60000 : null, am != null ? `ETA + ALTN 비행시간 ${Math.floor(am / 60)}:${String(am % 60).padStart(2, '0')}` : 'OFP에 ALTN 비행시간 없음')}
+    </div>`;
+  } else if (fir.length) {
     const chips = fir.map(firChip).join('');
     h += `<div class="firs firs-full" id="firfull">${chips}</div><div class="firbar noprint" id="firbar" hidden><div class="firs">${chips}</div></div>`;
   }

@@ -66,6 +66,13 @@ input.tko::placeholder{color:var(--muted);opacity:.8;font-weight:400}
 .firchip .fcn.r{background:var(--rel-bg);color:var(--rel)}
 .firchip .fcn.v{background:var(--rev-bg);color:var(--rev)}
 .firchip.dim{opacity:.45}
+/* 출발·도착·교체 탭 고정 칩 바 (v1.16.0) — ETD · ETA · 교체공항 ETA */
+.apbar{position:sticky;top:var(--hdrH,0px);z-index:15;display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;background:var(--bg);border-bottom:1px solid var(--line);padding:6px 0;margin:0 0 10px}
+.apbar::-webkit-scrollbar{display:none}
+.chip.apchip{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:3px 14px;font-size:14px;border-radius:999px}
+.apchip .apl{color:var(--muted);font-weight:600;font-size:12px}
+.apchip .apt{font:700 16px var(--mono)}
+.apchip.dim{opacity:.55}
 .firchip:active{background:var(--line)}
 .totop{position:fixed;right:calc(env(safe-area-inset-right) + 16px);bottom:calc(env(safe-area-inset-bottom) + 18px);z-index:30;width:52px;height:52px;min-height:0;padding:0;border-radius:50%;border:0;background:var(--acc);color:#fff;font-size:24px;line-height:1;box-shadow:0 2px 10px rgba(0,0,0,.35);opacity:.92}
 .totop[hidden]{display:none}
