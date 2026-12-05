@@ -80,7 +80,7 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식)를 열면 FPL
 ## WX 탭 (v1.15.0, wx.js · wx-view.js) — MEL/CDL과 INIT 사이
 - 출처: OFP "WEATHER BRIEFING"의 DEPARTURE / ARRIVAL / ALTERNATE WEATHER 아래 TAF (ENROUTE는 제외). OFP에는 METAR가 없어 TAF만 보여준다(METAR/SPECI가 있으면 파서가 읽도록 해 둠)
 - 공항: 머리의 출발·도착·ALTN/xxxx ICAO로 찾는다. 그 외 공항(REFILE 공항 등)은 접힌 "그 외 공항 TAF"에 둔다
-- 맨 위에 ETD·ETA(이륙시간 입력 반영, ctx.etd/ctx.eta). 출발은 ETD, 도착·교체는 ETA 시각 기준으로 TAF 변화 그룹(BECMG/TEMPO/PROB/FM)에서 그 시각에 유효한 줄을 강조하고 ±60분 이내 줄은 표시한다. 예보 내용은 해석하지 않고 원문 그대로 둔다
+- 맨 위에 ETD·ETA(이륙시간 입력 반영, ctx.etd/ctx.eta). 출발은 ETD, 도착은 ETA, 교체공항은 ETA + ALTN 비행시간(머리 연료표 "ALTN/xxxx 연료 HH.MM", 없으면 ETA 기준+경고) 시각 기준으로 TAF 변화 그룹(BECMG/TEMPO/PROB/FM)에서 그 시각에 유효한 줄을 강조하고 ±60분 이내 줄은 표시한다. 예보 내용은 해석하지 않고 원문 그대로 둔다
 - 기준 시각이 TAF 유효기간 밖이면 경고. 완료된 BECMG·FM은 상태가 이어지므로 흐리게 하지 않는다
 - 탭 숫자: ✓ / 확인(경고 있음) / ?
 
