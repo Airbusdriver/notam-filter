@@ -39,7 +39,7 @@ export function renderInit(it, ofp, ic) {
   // 참고
   const ref = [];
   if (ic) ref.push(['INITIAL 상승고도', `<b>FL${ic.fl}</b> — 출항지점 <b>${esc(ic.fix)}</b> (${esc(ic.awy)} · ${esc(ic.area)}) · 서울 APP 초기 상승고도, 이후 인천·대구 ACC는 항공로상 가용고도 배정<br><span class="note">${esc(SEOUL_INIT_CLIMB_SRC)}</span>`]);
-  if (it.steps.length) ref.push(['순항 고도', `첫 순항 <b>FL${FL(it.crzFl)}</b> · 최고 FL${FL(it.maxFl)}<br>${it.steps.map(s => `FL${FL(s.fl)} <span class="note">${esc(s.at)} ${T(s.cum)}</span>`).join(' → ')}`]);
+  if (it.steps.length) ref.push(['순항 고도', `첫 순항 <b>FL${FL(it.crzFl)}</b> · 최고 FL${FL(it.maxFl)} <span class="note">(${it.crzSrc === 'FPL' ? 'ATS FPL 15항 기준' : 'navlog 기준'})</span><br>${it.steps.map(s => `FL${FL(s.fl)} <span class="note">${esc(s.at)}${s.metric ? ' ' + esc(s.raw) : ''} ${T(s.cum)}</span>`).join(' → ')}`]);
   if (it.fplInit) ref.push(['FPL 15항', `첫 속도·고도 ${esc(it.fplInit.spd)} ${esc(it.fplInit.lvl)}${/^[SM]/.test(it.fplInit.lvl) ? ' (미터 고도)' : ''}`]);
   if (it.src.wind) ref.push(['AVG WIND/TEMP', `${esc(it.src.wind)} → TRIP WIND ${esc(it.tripWind)} (M=맞바람 HD, P=뒷바람 TL) · CRZ TEMP ${temp(it.crzTemp)}°C (OFP 평균 온도)`]);
   if (it.src.speed) ref.push(['SPEED SKD', esc(it.src.speed)]);
