@@ -215,14 +215,19 @@ function render() {
     <div class="flt">
       <span class="big">${esc(ofp.flight || '—')} ${esc(ofp.dep || '')} → ${esc(ofp.dest || '')}</span>
       ${(ofp.flightType || []).map(t => `<span class="ftype">${esc(t)}</span>`).join('')}
+      ${(state.mel && state.mel.reg) ? `<span class="reg" title="항공기 등록부호 (DISPATCH RELEASE)">${esc(state.mel.reg)}</span>` : ''}
+    </div>
+    <div class="flt sub">
       <span class="kv">날짜 <b>${ofp.date != null ? fmtZ(ofp.date).slice(0, 5) + String(new Date(ofp.date).getUTCFullYear()).slice(2) : '—'}</b></span>
       <span class="kv">ETD <b>${ofp.etd != null ? fmtZ(ofp.etd, false) : '—'}</b></span>
       <span class="kv tkobox noprint-in">이륙 <input id="tko" class="tko${tkoSet ? ' set' : ''}" type="text" inputmode="numeric" maxlength="4" autocomplete="off"
         placeholder="${plannedZ}" value="${esc(state.tko || '')}" aria-label="이륙시간 UTC HHMM"><b>Z</b>${tkoSet ? ' <button id="tkoClr" class="mini" title="계획 ETD로 되돌리기">계획으로</button>' : ''}</span>
       <span class="kv">ETA <b>${fmtZ(ctx.eta, false)}</b>${tkoSet ? ' <span class="chip">이륙 기준</span>' : ''}</span>
+      <span class="kv">비행시간 <b>${ofp.flightMin != null ? `${Math.floor(ofp.flightMin / 60)}:${String(ofp.flightMin % 60).padStart(2, '0')}` : '—'}</b></span>
+    </div>
+    <div class="flt sub">
       <span class="kv">ALTN <b>${esc(ofp.altn || '—')}</b></span>
       <span class="kv">CFP PLAN <b>${esc(ofp.cfpPlan || '—')}</b></span>
-      <span class="kv">비행시간 <b>${ofp.flightMin != null ? `${Math.floor(ofp.flightMin / 60)}:${String(ofp.flightMin % 60).padStart(2, '0')}` : '—'}</b></span>
       ${ic ? `<span class="kv" title="${esc(SEOUL_INIT_CLIMB_SRC)}">INITIAL 상승 <b>FL${ic.fl}</b> <span class="note">${esc(ic.fix)}</span></span>` : ''}
     </div>
     <div class="route">${esc(ofp.item15 || '')}</div>
