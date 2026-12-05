@@ -20,7 +20,7 @@
 ## 저장소와 배포
 - 저장소: https://github.com/Airbusdriver/notam-filter (main 브랜치 루트)
 - 웹 주소: https://airbusdriver.github.io/notam-filter/
-- 현재 버전: v1.12.1 (2026-11-20) — 탭을 NOTAM / OFP 두 줄로 정리 (v1.12.0 SR 탭, v1.11.3 아이콘 OFP, v1.11.2 앱 이름 "OFP SUMMARY", 저장소·주소는 notam-filter 그대로)
+- 현재 버전: v1.13.1 (2026-12-05, INIT 순항고도를 ATS FPL 15항 기준으로) / 이전 v1.12.1 (2026-11-20) — 탭을 NOTAM / OFP 두 줄로 정리 (v1.12.0 SR 탭, v1.11.3 아이콘 OFP, v1.11.2 앱 이름 "OFP SUMMARY", 저장소·주소는 notam-filter 그대로)
 - 오프라인 주의: 주소는 반드시 끝에 / 를 붙인 https://airbusdriver.github.io/notam-filter/ 로 연다. / 없는 주소는 서비스워커 범위 밖이라 오프라인에서 열리지 않는다(GitHub 리디렉트가 온라인에서만 동작).
 - **반영 방식(사용자 결정):** 앱 동작에 영향이 없는 변경(CLAUDE.md·README·.gitignore 등 문서·설정)은 PR 없이 main에 바로 올린다. 앱 코드(HTML·JS·sw.js 등)를 바꾸는 변경은 브랜치에서 PR을 열어 사용자 확인을 받은 뒤 합친다.
 - **업데이트 규칙:** 파일을 수정하면 `sw.js`의 `VERSION` 값을 올려야 설치된 홈 화면 앱이 새 버전을 받는다. 새 파일은 `sw.js`의 `FILES`에도 추가한다.
@@ -84,7 +84,7 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식)를 열면 FPL
   - FROM/TO = FLIGHT RELEASE
   - ALTN = ALTN/xxxx
   - **CPNY RTE = OFP 머리표 ROUTE 칸 노선코드 그대로** (사용자 확인: AAR204 = NR14, AAR541 = R13), 도시쌍도 함께 표시
-  - CRZ FL = navlog 첫 순항 FL (변경 지점 목록은 참고로)
+  - CRZ FL = ATS FPL 15항 첫 순항 FL, 변경 지점 목록도 FPL 15항 기준(미터 고도 S/M은 환산표로 FL 변환). 15항이 없을 때만 navlog 사용
   - MODE = ECON
   - CI = SPEED SKD "CRZ- nn"
   - TRIP WIND · CRZ TEMP = 머리표 AVG WIND/TEMP (M039/M56 → HD039, −56°C; P는 TL)

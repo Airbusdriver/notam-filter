@@ -1,6 +1,8 @@
 // init.js — OFP(Jeppesen Dataplan) → A350 FMS ACTIVE/INIT 페이지 값
 // 업로드한 OFP마다 새로 읽는다 (특정 편명·노선에 고정된 값 없음)
 
+import { decodeLevel } from './route.js';
+
 export const ISA_TROPO_FT = 36090; // OFP에 대류권계면 값이 없을 때 FMS 기본값
 
 export function parseInit(T, ofp = {}) {
@@ -45,16 +47,31 @@ export function parseInit(T, ofp = {}) {
   r.ci = ci ? +ci[1] : null; if (sp) r.src.speed = sp;
   if (r.ci == null) r.warnings.push('SPEED SKD에서 CI(CRZ- nn)를 찾지 못했습니다.');
 
-  // CRZ FL: navlog 첫 순항 고도, 이후 변경 지점 목록
+  // CRZ FL: ATS FPL 15항 기준 (첫 순항 FL + 지점별 속도·고도 변경). 미터 고도는 회사 환산표로 FL 변환.
+  // 15항이 없으면 navlog 순항 고도로 대신한다.
   const W = (ofp.wpts || []).filter(w => w.fl != null);
+  const navCum = n => (ofp.wpts || []).find(w => w.name === n)?.cum ?? null;
   r.steps = [];
-  for (const w of W) { const last = r.steps[r.steps.length - 1]; if (!last || last.fl !== w.fl) r.steps.push({ fl: w.fl, at: w.name, cum: w.cum }); }
+  const f15 = /^([KNM]\d{3,4})(F\d{3}|A\d{3}|S\d{4}|M\d{4}|VFR)(?=\s|$)/.exec(ofp.item15 || '');
+  if (f15) {
+    r.fplInit = { spd: f15[1], lvl: f15[2] };
+    const first = decodeLevel(f15[2]);
+    if (first?.fl != null) r.steps.push({ fl: first.fl, at: ofp.dep || '출발', raw: f15[2], metric: !!first.metric, cum: 0 });
+    for (const t of (ofp.item15 || '').split(/\s+/).slice(1)) {
+      const m = /^([^/]+)\/([KNM]\d{3,4})(F\d{3}|A\d{3}|S\d{4}|M\d{4}|VFR)$/.exec(t);
+      if (!m) continue;
+      const lv = decodeLevel(m[3]); if (lv?.fl == null) continue;
+      r.steps.push({ fl: lv.fl, at: m[1], raw: m[3], metric: !!lv.metric, cum: navCum(m[1]) });
+    }
+    r.crzSrc = 'FPL';
+  } else {
+    for (const w of W) { const last = r.steps[r.steps.length - 1]; if (!last || last.fl !== w.fl) r.steps.push({ fl: w.fl, at: w.name, cum: w.cum }); }
+    r.crzSrc = 'navlog';
+    r.warnings.push('ATS FPL 15항을 찾지 못해 navlog 순항 고도를 사용했습니다. FPL과 대조하세요.');
+  }
   r.crzFl = r.steps.length ? r.steps[0].fl : null;
-  r.maxFl = W.length ? Math.max(...W.map(w => w.fl)) : null;
-  if (r.crzFl == null) r.warnings.push('항법기록(navlog)에서 순항 고도를 찾지 못했습니다.');
-  // FPL 15항 첫 순항 속도·고도 (참고)
-  const f15 = /^([KNM]\d{3,4})([FASM]\d{3,4})/.exec(ofp.item15 || '');
-  if (f15) r.fplInit = { spd: f15[1], lvl: f15[2] };
+  r.maxFl = r.steps.length ? Math.max(...r.steps.map(x => x.fl)) : null;
+  if (r.crzFl == null) r.warnings.push('순항 고도를 찾지 못했습니다.');
 
   // 교체 공항 경로: navlog 뒤 첫 "ROUTE TO ALTN : …"
   const ar = T.slice(e).find(t => /^ROUTE TO ALTN\s*:/.test(t));
