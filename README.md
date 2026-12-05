@@ -6,12 +6,12 @@ NOTAM 패키지를 **관련 / 검토 / 제외**로 나누고, 원문과 한국�
 
 ## GitHub Pages에 올리기 (아이패드 Safari)
 1. github.com에 로그인 → 오른쪽 위 **+** → **New repository**
-   - 이름: `notam-filter`, **Public** 선택 → Create repository
+   - 이름: `ofp`, **Public** 선택 → Create repository
 2. 저장소 첫 화면에서 **uploading an existing file** 누르기
    - 파일 앱에서 zip을 탭해 압축을 풀고, 폴더 안 파일 **전부**를 선택해 올리기 → **Commit changes**
 3. **Settings → Pages**
    - Source: **Deploy from a branch**, Branch: **main / (root)** → Save
-   - 1~2분 뒤 `https://<GitHub아이디>.github.io/notam-filter/` 주소가 생깁니다
+   - 1~2분 뒤 `https://<GitHub아이디>.github.io/ofp/` 주소가 생깁니다
 4. Safari에서 위 주소 열기 → 공유 버튼 → **홈 화면에 추가**
 5. **홈 화면 아이콘으로 한 번 실행**(온라인 상태)해서 캐시를 받아두면, 이후에는 비행기 모드에서도 열립니다.
 
