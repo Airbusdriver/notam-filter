@@ -23,7 +23,7 @@ import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.min.mjs', import.meta.url).href;
-const APP_VERSION = '1.16.1';
+const APP_VERSION = '1.17.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -32,7 +32,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
 };
 let settings = { ...DEFAULTS, ...store.get('nf.settings', {}) };
-let state = { decOpen: store.get('nf.decOpen', true), lines: null, prep: null, name: '', R: null, tab: 'route', view: store.get('nf.view', 'both'), q: '', open: new Set() };
+let state = { decOpen: store.get('nf.decOpen', true), lines: null, prep: null, name: '', R: null, tab: 'route', view: store.get('nf.view', 'both'), q: '', open: new Set(), grpClosed: new Set(), printAll: false };
 
 /* ---------- 오프라인 / 서비스워커 ---------- */
 // 상태 표시: '오프라인 사용 가능'은 이 페이지가 실제로 서비스워커 제어 아래에 있고 캐시에 index.html이 있을 때만 표시
@@ -125,6 +125,7 @@ function analyzeAndRender() {
   const t0 = performance.now();
   if (!state.prep) { // PDF 파싱은 한 번만
     state.prep = prepare(state.lines);
+    state.grpClosed = new Set(); // 새 OFP: 접어 둔 그룹 초기화
     const T = cleanLines(state.lines).map(l => l.t);
     try { state.rc = compareRoutes(T, state.prep.ofp); } catch (e) { console.error(e); state.rc = null; }
     try { state.fu = parseFuel(T, state.prep.ofp); } catch (e) { console.error(e); state.fu = null; }
@@ -255,6 +256,8 @@ function render() {
   h += `<p class="note noprint" style="margin-top:20px">규칙 기반 자동 분류·해석입니다. 공식 브리핑을 대신하지 않으며, '검토'·'제외' 항목도 최종 확인은 원문으로 하세요. · v${APP_VERSION}/${CORE_VERSION}</p>`;
   el.innerHTML = h;
   syncStickyTop(); updFirBar();
+  const lst = el.querySelector('#list');
+  if (lst) { lst.onclick = grpToggle; lst.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('grp')) { e.preventDefault(); grpToggle(e); } }; }
 
   el.querySelector('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.tab = b.dataset.t; render(); };
   for (const box of el.querySelectorAll('#firfull, #firbar')) box.onclick = e => { const c = e.target.closest('.firchip'); if (c) goFir(c.dataset.fir); };
@@ -279,6 +282,17 @@ function render() {
 }
 
 function refreshList() { $('#list').innerHTML = renderList(); bindCards(); }
+// 그룹 머리 접기/펼치기 — 누른 머리가 화면에서 움직이지 않도록 스크롤을 보정한다
+function grpToggle(e) {
+  const g = e.target.closest('.grp[data-g]'); if (!g || g.classList.contains('dis')) return;
+  const k = g.dataset.g, top = g.getBoundingClientRect().top;
+  if (state.grpClosed.has(k)) state.grpClosed.delete(k); else state.grpClosed.add(k);
+  refreshList();
+  const g2 = [...document.querySelectorAll('#list .grp[data-g]')].find(x => x.dataset.g === k);
+  if (g2) { scrollBy(0, g2.getBoundingClientRect().top - top); if (e.type === 'keydown') g2.focus({ preventScroll: true }); } // 키보드로 눌렀으면 포커스 유지
+}
+addEventListener('beforeprint', () => { if (state.grpClosed.size && document.getElementById('list')) { state.printAll = true; refreshList(); } });
+addEventListener('afterprint', () => { if (state.printAll) { state.printAll = false; if (document.getElementById('list')) refreshList(); } });
 
 /* ---------- FIR 칩 이동 · 상단 고정 · 맨 위로 ---------- */
 // 고정 칩 바가 헤더 바로 아래에 붙도록 헤더 높이를 CSS 변수로 전달
@@ -322,6 +336,7 @@ function goFir(k) {
     state.tab = to; render(); g = findFirGroup(k);
     if (!g && state.q) { state.q = ''; render(); g = findFirGroup(k); } // 검색어 때문에 가려진 경우
   }
+  if (g && g.classList.contains('closed')) { state.grpClosed.delete(g.dataset.g); refreshList(); g = findFirGroup(k); } // 접힌 FIR이면 펼치고 이동
   if (g) scrollToFir(g, k);
 }
 addEventListener('resize', () => { syncStickyTop(); updFirBar(); });
@@ -373,7 +388,11 @@ function renderList() {
     const [sect, icao] = k.split('|');
     const n0 = arr[0];
     const win = sect === 'FIR' && ctx.firWin[icao] ? ` · ${ctx.firWin[icao].map(w => `${fmtZ(w[0], false)}–${fmtZ(w[1], false)}`).join(', ')}` : '';
-    h += `<div class="grp"${sect === 'FIR' ? ` data-fir="${esc(icao)}"` : ''}>${sect === 'FIR' ? 'FIR' : sectKo(sect)} ${esc(icao)} <span style="font-weight:400">${esc(n0.sectName || '')}${win}</span><span class="ln"></span>${arr.length}</div>`;
+    // 그룹 머리를 누르면 접고 펼친다(탭마다 따로 기억). 검색 중에는 결과가 가려지지 않도록 모두 펼쳐 보이고, 인쇄할 때도 모두 펼친다
+    const gkey = `${state.tab}|${k}`, searching = !!state.q.trim();
+    const closed = !state.printAll && !searching && state.grpClosed.has(gkey);
+    h += `<div class="grp${closed ? ' closed' : ''}${searching ? ' dis' : ''}" data-g="${esc(gkey)}" role="button" tabindex="0" aria-expanded="${closed ? 'false' : 'true'}" title="${searching ? '검색 중에는 접을 수 없습니다' : closed ? '펼치기' : '접기'}"${sect === 'FIR' ? ` data-fir="${esc(icao)}"` : ''}><span class="gchev" aria-hidden="true">▾</span><span class="gt">${sect === 'FIR' ? 'FIR' : sectKo(sect)} ${esc(icao)} <span style="font-weight:400">${esc(n0.sectName || '')}${win}</span></span><span class="ln"></span><span class="gcnt">${arr.length}</span></div>`;
+    if (closed) continue;
     const compactDefault = state.tab === 'excluded' || (state.tab === 'alt' && n0.sect === 'ERA') || (state.tab === 'all' && n0.a.status === 'excluded');
     for (const n of arr) h += card(n, compactDefault);
   }
