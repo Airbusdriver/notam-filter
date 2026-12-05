@@ -17,13 +17,15 @@ import { parseRefile } from './refile.js';
 import { renderRefile } from './refile-view.js';
 import { parseSr } from './sr.js';
 import { renderSr } from './sr-view.js';
+import { buildMap } from './map.js';
+import { renderMap, bindMap } from './map-view.js';
 import { interpret, CAT_KO, esc, sectKo } from './interp.js';
 import { decodeEN } from './decode.js';
 import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.min.mjs', import.meta.url).href;
-const APP_VERSION = '1.18.0';
+const APP_VERSION = '1.19.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -136,6 +138,7 @@ function analyzeAndRender() {
     try { state.rf = parseRefile(T, state.prep.ofp); } catch (e) { console.error(e); state.rf = null; }
     try { state.sr = parseSr(T); } catch (e) { console.error(e); state.sr = null; }
     state.rfFob = '';
+    state.map = null; state.mapR = null; state.mapM = null; // 새 OFP: 지도 보기 초기화
   }
   if (state.tko == null) { const s = store.get('nf.tko', {}); state.tko = s.k === tkoKey(state.prep.ofp) ? s.v : ''; }
   const etdOverride = parseEtd(state.prep.ofp);
@@ -148,9 +151,9 @@ function analyzeAndRender() {
 /* ---------- 렌더링 ---------- */
 const STATUS_KO = { relevant: '관련', review: '검토', excluded: '제외' };
 const TABS = [
-  ['route', '경로·FIR'], ['airport', '출발·도착·교체'], ['alt', 'REFILE·ERA'], ['excluded', '제외됨'], ['all', '전체'], ['rte', '항로 대조'], ['mel', 'MEL/CDL'], ['wx', 'WX'], ['init', 'INIT'], ['fuel', 'FUEL & LOAD'], ['edto', 'EDTO'], ['refile', 'REFILE 연료'], ['sr', 'SR'],
+  ['route', '경로·FIR'], ['airport', '출발·도착·교체'], ['alt', 'REFILE·ERA'], ['excluded', '제외됨'], ['all', '전체'], ['map', '지도'], ['rte', '항로 대조'], ['mel', 'MEL/CDL'], ['wx', 'WX'], ['init', 'INIT'], ['fuel', 'FUEL & LOAD'], ['edto', 'EDTO'], ['refile', 'REFILE 연료'], ['sr', 'SR'],
 ];
-const NOTAM_TABS = ['route', 'airport', 'alt', 'excluded', 'all'];
+const NOTAM_TABS = ['route', 'airport', 'alt', 'excluded', 'all', 'map'];
 function tabOfRaw(n) {
   if (n.sect === 'FIR' || n.sect === 'ENR') return 'route';
   if (n.sect === 'DEP' || n.sect === 'DEST' || n.sect === 'ALTN') return 'airport';
@@ -184,14 +187,19 @@ function render() {
   tabN.edto = !hasEd ? '' : !ed.ok ? '?' : ed.checks.some(c => c.st === 'bad') ? '✗' : ed.warnings.length || ed.checks.some(c => c.st === 'chk') ? '확인' : ed.etps.length ? `ETP${ed.etps.length}` : '✓';
   const rf = state.rf, hasRf = !!(rf && rf.isRefile);
   tabN.refile = !hasRf ? '' : !rf.ok ? '?' : (rf.rfPlan ?? 0) < (rf.R.rqrd?.f ?? 0) ? '✗' : rf.warnings.length || rf.checks.some(c => c.st !== 'ok') ? '확인' : '✓';
+  tabN.map = notams.filter(n => (n.sect === 'FIR' || n.sect === 'ENR') && n.a.status !== 'excluded' && (n.a.shapes || []).length).length; // 지도에 그려지는(좌표가 읽힌) 관련·검토 NOTAM 수
   const sr = state.sr;
   tabN.sr = !sr || !sr.ok ? '?' : sr.segs.length ? `${sr.segs.length}구간·${sr.max}` : `최대${sr.max}`;
   // 비행 종류 탭: EDTO 비행이면 EDTO, REFILE 비행이면 REFILE 연료 (해당 없으면 숨김)
   const tabs = TABS.filter(([k]) => (k !== 'edto' || hasEd) && (k !== 'refile' || hasRf));
   if ((state.tab === 'edto' && !hasEd) || (state.tab === 'refile' && !hasRf)) state.tab = 'route';
-  const isFuel = state.tab === 'fuel', isInit = state.tab === 'init', isMel = state.tab === 'mel', isWx = state.tab === 'wx', isEd = state.tab === 'edto', isRf = state.tab === 'refile', isSr = state.tab === 'sr';
-  const isRc = state.tab === 'rte' || isFuel || isInit || isMel || isWx || isEd || isRf || isSr;
+  const isFuel = state.tab === 'fuel', isInit = state.tab === 'init', isMel = state.tab === 'mel', isWx = state.tab === 'wx', isEd = state.tab === 'edto', isRf = state.tab === 'refile', isSr = state.tab === 'sr', isMap = state.tab === 'map';
+  const isRc = state.tab === 'rte' || isMap || isFuel || isInit || isMel || isWx || isEd || isRf || isSr;
 
+  if (isMap) { // 지도 탭: 모델은 판정이 바뀔 때(이륙시간 입력 등)만 다시 만들고, 확대·이동 상태는 탭을 오가도 유지
+    if (!state.map) { const sv = store.get('nf.map', {}); state.map = { k: null, tx: 0, ty: 0, show: { rel: true, rev: true, exc: false, ...(sv.show || {}) }, layers: sv.layers || {}, sel: null }; }
+    if (state.mapR !== state.R) { try { state.mapM = buildMap(state.R); } catch (e) { console.error(e); state.mapM = null; } state.mapR = state.R; }
+  }
   const fir = Object.entries(ctx.firWin).filter(([k]) => (ofp.eet || []).some(e => e.fir === k) || k === (ofp.pkgFirs || [])[0])
     .sort((a, b) => a[1][0][0] - b[1][0][0]);
   // FIR별 NOTAM 개수 (관련·검토 = 경로·FIR 탭에 보이는 건수, 제외는 제외됨 탭)
@@ -258,7 +266,7 @@ function render() {
     <div class="seg" id="view">${[['both', '해석+원문'], ['ko', '해석'], ['raw', '원문']].map(([k, l]) => `<button data-v="${k}" class="${state.view === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="seg" id="grpAll" title="그룹 머리(FIR·공항)를 모두 접거나 펼칩니다"><button type="button" data-a="close"${state.q.trim() ? ' disabled' : ''}>모두 접기</button><button type="button" data-a="open"${state.q.trim() ? ' disabled' : ''}>모두 펼치기</button></div>`}
   </div>`;
-  h += isSr ? `<div id="sr">${renderSr(sr, ctx)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isWx ? `<div id="wx">${renderWx(wx, ofp, ctx)}</div>` : isMel ? `<div id="mel">${renderMel(mel)}</div>` : isInit ? `<div id="init">${renderInit(it, ofp, findInitClimb(ofp))}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx)}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : `<div id="list">${renderList()}</div>`;
+  h += isMap ? (state.mapM ? `<div id="map">${renderMap(state.mapM, state.map)}</div>` : '<div class="warn">지도 데이터를 만들지 못했습니다.</div>') : isSr ? `<div id="sr">${renderSr(sr, ctx)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isWx ? `<div id="wx">${renderWx(wx, ofp, ctx)}</div>` : isMel ? `<div id="mel">${renderMel(mel)}</div>` : isInit ? `<div id="init">${renderInit(it, ofp, findInitClimb(ofp))}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx)}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : `<div id="list">${renderList()}</div>`;
   h += `<p class="note noprint" style="margin-top:20px">규칙 기반 자동 분류·해석입니다. 공식 브리핑을 대신하지 않으며, '검토'·'제외' 항목도 최종 확인은 원문으로 하세요. · v${APP_VERSION}/${CORE_VERSION}</p>`;
   el.innerHTML = h;
   syncStickyTop(); updFirBar();
@@ -282,11 +290,37 @@ function render() {
     tko.onkeydown = e => { if (e.key === 'Enter') tko.blur(); };
     const clr = el.querySelector('#tkoClr'); if (clr) clr.onclick = () => apply('');
   }
+  if (isMap && state.mapM) bindMap(el.querySelector('#map'), state.mapM, state.map, mapHooks()).catch(e => console.error('지도 오류', e));
   if (isRc) return;
   el.querySelector('#view').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.view = b.dataset.v; store.set('nf.view', state.view); render(); };
   const q = el.querySelector('#q');
   q.oninput = () => { state.q = q.value; refreshList(); for (const b of document.querySelectorAll('#grpAll button')) b.disabled = !!state.q.trim(); }; // 검색 중에는 모두 펼쳐 보이므로 접기 버튼도 끈다
   bindCards();
+}
+
+/* ---------- 지도 탭 연결 ---------- */
+function mapHooks() {
+  return {
+    save: ms => store.set('nf.map', { show: ms.show, layers: ms.layers }), // 칩(상태·레이어)만 저장. 확대·이동은 저장하지 않음
+    detail: mapDetail,
+    openList: key => { const n = state.R.notams.find(x => x.key === key); if (!n) return; state.q = n.id; state.tab = 'all'; render(); document.querySelector('#list')?.scrollIntoView({ block: 'start' }); },
+    openAirport: () => { state.tab = 'airport'; render(); },
+  };
+}
+function mapDetail(id) {
+  const s = state.mapM && state.mapM.shapes.find(x => x.id === id); if (!s) return '';
+  const n = state.R.notams.find(x => x.key === s.key); if (!n) return '';
+  if (n._Ir !== state.R) { n._I = interpret(n, state.R.ctx); n._Ir = state.R; }
+  const I = n._I, a = n.a;
+  const near = s.minNM == null ? '' : `경로 최근접 ${s.minNM === 0 ? '구역 통과' : s.minNM + 'NM'}${s.nearName ? ` (${s.nearName} 부근)` : ''}${s.eto != null ? ` · 그 지점 ETO ${fmtZ(s.eto, false)}Z` : ''}`;
+  const meta = I.meta.filter(([k]) => ['유효기간', '고도', '본 비행'].includes(k));
+  const why = [...a.reasons.map(r => `<span class="chip">${esc(r)}</span>`), ...a.excl.map(r => `<span class="chip x">${esc(r)}</span>`), ...a.notes.map(r => `<span class="chip nt">${esc(r)}</span>`)].join('');
+  return `<div class="mp-dh"><span class="pill p-${a.status}">${STATUS_KO[a.status]}</span> <b>${esc(n.loc)} ${esc(n.id)}</b> <span class="note">${esc(CAT_KO[n.cat] || n.cat)}</span></div>
+    ${near ? `<div class="note">${esc(near)}</div>` : ''}
+    <ul class="mp-sum">${I.summary.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+    <dl class="meta">${meta.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+    <div class="why">${why}</div>
+    <button type="button" class="mp-open" data-k="${esc(n.key)}">목록에서 보기 (전체 탭)</button>`;
 }
 
 function refreshList() { $('#list').innerHTML = renderList(); bindCards(); }
