@@ -20,7 +20,7 @@
 ## 저장소와 배포
 - 저장소: https://github.com/Airbusdriver/ofp (main 브랜치 루트)
 - 웹 주소: https://airbusdriver.github.io/ofp/
-- 현재 버전: v1.19.1 (2026-12-05, 지도에서 NOTAM 누르면 해석·원문 전체 표시) — v1.19.0 지도 탭(배경 레이어는 mapdata/ 별도 파일), v1.18.0 NOTAM 그룹 모두 접기/모두 펼치기, v1.17.1 정보줄 3줄 재배치 + 등록부호, v1.17.0 NOTAM 그룹 머리 접기/펼치기, v1.16.1 FPL EET 읽기 수정, v1.16.0 출발·도착·교체 탭 ETD/ETA/교체공항 ETA 고정 칩, v1.14.1 탭 줄 순서 OFP(위)→NOTAM(아래), v1.14.0 FIR 칩 이동·개수 뱃지·상단 고정·맨 위로 버튼, v1.13.1 INIT 순항고도 FPL 15항 기준 / 이전 v1.12.1 (2026-11-20) — 탭을 NOTAM / OFP 두 줄로 정리 (v1.12.0 SR 탭, v1.11.3 아이콘 OFP, v1.11.2 앱 이름 "OFP SUMMARY", 저장소·주소는 v1.19.1 이후 ofp로 변경)
+- 현재 버전: v1.20.0 (2026-12-05, 정보줄 출발·도착·교체 공항 이름 한국어/영어) — v1.19.1 지도에서 NOTAM 누르면 해석·원문 전체 표시, v1.19.0 지도 탭(배경 레이어는 mapdata/ 별도 파일), v1.18.0 NOTAM 그룹 모두 접기/모두 펼치기, v1.17.1 정보줄 3줄 재배치 + 등록부호, v1.17.0 NOTAM 그룹 머리 접기/펼치기, v1.16.1 FPL EET 읽기 수정, v1.16.0 출발·도착·교체 탭 ETD/ETA/교체공항 ETA 고정 칩, v1.14.1 탭 줄 순서 OFP(위)→NOTAM(아래), v1.14.0 FIR 칩 이동·개수 뱃지·상단 고정·맨 위로 버튼, v1.13.1 INIT 순항고도 FPL 15항 기준 / 이전 v1.12.1 (2026-11-20) — 탭을 NOTAM / OFP 두 줄로 정리 (v1.12.0 SR 탭, v1.11.3 아이콘 OFP, v1.11.2 앱 이름 "OFP SUMMARY", 저장소·주소는 v1.19.1 이후 ofp로 변경)
 - 오프라인 주의: 주소는 반드시 끝에 / 를 붙인 https://airbusdriver.github.io/ofp/ 로 연다. / 없는 주소는 서비스워커 범위 밖이라 오프라인에서 열리지 않는다(GitHub 리디렉트가 온라인에서만 동작).
 - **반영 방식(사용자 결정):** 앱 동작에 영향이 없는 변경(CLAUDE.md·README·.gitignore 등 문서·설정)은 PR 없이 main에 바로 올린다. 앱 코드(HTML·JS·sw.js 등)를 바꾸는 변경은 브랜치에서 PR을 열어 사용자 확인을 받은 뒤 합친다.
 - **업데이트 규칙:** 파일을 수정하면 `sw.js`의 `VERSION` 값을 올려야 설치된 홈 화면 앱이 새 버전을 받는다. 새 파일은 `sw.js`의 `FILES`에도 추가한다.
@@ -76,6 +76,14 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식)를 열면 FPL
 - 기기 밖으로 데이터를 보내지 않는다(온라인 배경 지도는 만들지 않기로 함). FIR 경계 데이터는 출처·라이선스를 확인하고 참고용으로 표시한다
 - 검증(v1.19.0, 간이 OFP PDF·헤드리스 Chrome 1180×820): 탭이 NOTAM 줄에 보임, 항로·도형·공항 표시, ＋/－/전체 보기·이동·휠 확대, 탭 왕복 후 시야 유지, 이륙 0610 입력 시 ETO 라벨 변경·관련 4→3, 합성 GeoJSON으로 만든 land·borders 파일 로드, 콘솔 오류·외부 요청 없음. **실제 배경 데이터와 iPad Safari/Chrome 실기 확인은 아직**
 - v1.19.1 확인(간이 OFP PDF): 도형 탭 → 해석·메타·디코딩·원문 표시, 원문 버튼 → 해석 숨김·원문만, 목록 탭 카드 정상, 콘솔 오류 없음
+
+## 공항 이름 (v1.20.0, airnames.js · tools/airnames-list.mjs)
+- 메인 정보줄 제목 아래에 `출발 / 도착 / 교체` 3줄로 `ICAO 한국어 도시명+공항명 / ENGLISH CITY+AIRPORT`(한국어 먼저)를 표시한다. 교체 공항은 `ofp.altn`
+- 출처: PA 책자(기장 방송 가이드 Rev.33) 5.1 국제·5.2 국내 공항 공식명칭. 책자 코드는 IATA 3글자라서 ICAO↔IATA 연결표를 airnames.js에 직접 만들었다(행: `ICAO|IATA|한국어 도시|한국어 공항|EN 도시|EN 공항|b/x`). 책자 규칙대로 공항명에 도시명이 들어 있으면 공항명만 쓴다
+- **src=x(책자 외)** 공항은 사용자 지시로 일반 지식으로 채웠다(예: EDFH, KONT). 화면에 `책자 외` 칩을 붙여 구분한다. 이름표에 없는 공항은 ICAO만 두고 "이름표에 없는 공항"으로 표시한다(추측하지 않음)
+- 국내 공항은 책자 표기(예: `서울 인천 국제공항 / INCHEON INTERNATIONAL AIRPORT`)를 그대로 쓴다
+- 새 공항을 넣으려면 airnames.js ROWS에 한 줄 추가. 검증 목록은 `node tools/airnames-list.mjs > airnames-check.md` (ICAO·IATA·한영 이름·좌표표 일치 표)
+- core.js AIRPORTS(좌표표)의 `KHNL`은 호놀룰루의 올바른 ICAO(PHNL)가 아니다 — 지도 좌표에 영향. 이름표는 PHNL 기준
 
 ## 항로 대조 탭 (v1.5.x, route.js · route-view.js)
 - 비교 대상: OFP 상단 company route 문자열(`RKSI..NOPIK Y697 … DEBH2B EDDF` 형식) ↔ ATS FPL 15항
@@ -161,6 +169,7 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식)를 열면 FPL
 - `edto.js` / `edto-view.js` · `refile.js` / `refile-view.js`
 - `sr.js` / `sr-view.js` (SR)
 - `map.js` / `map-view.js` (지도) · `mapdata/` (배경 레이어 파일) · `tools/build-mapdata.mjs`
+- `airnames.js`(공항 이름표) · `tools/airnames-list.mjs`(검증 목록)
 - `interp.js`(요약) · `literal.js`(전문 직역) · `decode.js`(영문 디코딩) · `trfile.js`(번역 파일)
 - `tools/export.mjs`
 - `pdf.min.mjs` / `pdf.worker.min.mjs` (pdf.js)
