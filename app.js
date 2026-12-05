@@ -23,7 +23,7 @@ import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.min.mjs', import.meta.url).href;
-const APP_VERSION = '1.17.0';
+const APP_VERSION = '1.18.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -255,13 +255,16 @@ function render() {
     ${isRc ? '' : `<div class="counts" title="현재 탭 기준">${state.tab === 'excluded' ? '' : `<span class="count c-rel">관련 ${counts.relevant}</span><span class="count c-rev">검토 ${counts.review}</span>`}<span class="count c-exc">제외 ${counts.excluded}</span></div>
     <span class="grow"></span>
     <input id="q" type="search" placeholder="검색 (ID·지점·단어)" value="${esc(state.q)}" style="width:190px">
-    <div class="seg" id="view">${[['both', '해석+원문'], ['ko', '해석'], ['raw', '원문']].map(([k, l]) => `<button data-v="${k}" class="${state.view === k ? 'on' : ''}">${l}</button>`).join('')}</div>`}
+    <div class="seg" id="view">${[['both', '해석+원문'], ['ko', '해석'], ['raw', '원문']].map(([k, l]) => `<button data-v="${k}" class="${state.view === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="seg" id="grpAll" title="그룹 머리(FIR·공항)를 모두 접거나 펼칩니다"><button type="button" data-a="close"${state.q.trim() ? ' disabled' : ''}>모두 접기</button><button type="button" data-a="open"${state.q.trim() ? ' disabled' : ''}>모두 펼치기</button></div>`}
   </div>`;
   h += isSr ? `<div id="sr">${renderSr(sr, ctx)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isWx ? `<div id="wx">${renderWx(wx, ofp, ctx)}</div>` : isMel ? `<div id="mel">${renderMel(mel)}</div>` : isInit ? `<div id="init">${renderInit(it, ofp, findInitClimb(ofp))}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx)}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : `<div id="list">${renderList()}</div>`;
   h += `<p class="note noprint" style="margin-top:20px">규칙 기반 자동 분류·해석입니다. 공식 브리핑을 대신하지 않으며, '검토'·'제외' 항목도 최종 확인은 원문으로 하세요. · v${APP_VERSION}/${CORE_VERSION}</p>`;
   el.innerHTML = h;
   syncStickyTop(); updFirBar();
   const lst = el.querySelector('#list');
+  const ga = el.querySelector('#grpAll');
+  if (ga) ga.onclick = e => { const b = e.target.closest('button[data-a]'); if (b && !b.disabled) grpAll(b.dataset.a, b); };
   if (lst) { lst.onclick = grpToggle; lst.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('grp')) { e.preventDefault(); grpToggle(e); } }; }
 
   el.querySelector('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.tab = b.dataset.t; render(); };
@@ -282,7 +285,7 @@ function render() {
   if (isRc) return;
   el.querySelector('#view').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.view = b.dataset.v; store.set('nf.view', state.view); render(); };
   const q = el.querySelector('#q');
-  q.oninput = () => { state.q = q.value; refreshList(); };
+  q.oninput = () => { state.q = q.value; refreshList(); for (const b of document.querySelectorAll('#grpAll button')) b.disabled = !!state.q.trim(); }; // 검색 중에는 모두 펼쳐 보이므로 접기 버튼도 끈다
   bindCards();
 }
 
@@ -295,6 +298,13 @@ function grpToggle(e) {
   refreshList();
   const g2 = [...document.querySelectorAll('#list .grp[data-g]')].find(x => x.dataset.g === k);
   if (g2) { scrollBy(0, g2.getBoundingClientRect().top - top); if (e.type === 'keydown') g2.focus({ preventScroll: true }); } // 키보드로 눌렀으면 포커스 유지
+}
+// 모두 접기 / 모두 펼치기 — 지금 목록에 있는 그룹 전부. 누른 버튼이 화면에서 움직이지 않도록 스크롤을 보정한다
+function grpAll(act, btn) {
+  const top = btn.getBoundingClientRect().top;
+  for (const g of document.querySelectorAll('#list .grp[data-g]')) { if (act === 'close') state.grpClosed.add(g.dataset.g); else state.grpClosed.delete(g.dataset.g); }
+  refreshList();
+  scrollBy(0, btn.getBoundingClientRect().top - top);
 }
 addEventListener('beforeprint', () => { if (state.grpClosed.size && document.getElementById('list')) { state.printAll = true; refreshList(); } });
 addEventListener('afterprint', () => { if (state.printAll) { state.printAll = false; if (document.getElementById('list')) refreshList(); } });
