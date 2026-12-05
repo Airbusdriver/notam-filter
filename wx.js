@@ -21,10 +21,16 @@ const GRP_RE = /^(BECMG|TEMPO|INTER|PROB\d{2}(?:\s+TEMPO)?|FM\d{6})\b/;
 const STOP_RE = /^(w in te m|s ig w x|a s c\b|c ro s s|NOTAM PACKAGE|DISPATCH RELEASE)/i;
 
 export function parseWx(T, ofp = {}) {
-  const r = { warnings: [], ok: false, dep: null, dest: null, altn: null, extra: [], all: [] };
+  const r = { warnings: [], altnMin: null, ok: false, dep: null, dest: null, altn: null, extra: [], all: [] };
   const s = T.findIndex(t => /^WEATHER BRIEFING\b/.test(t.trim()));
   if (s < 0) { r.warnings.push('OFP에서 WEATHER BRIEFING을 찾지 못했습니다.'); return r; }
   const ref = ofp.etd ?? ofp.date ?? Date.now();
+  // 교체공항까지 비행시간: OFP 머리 연료표 "ALTN/xxxx 연료 HH.MM" (예: 00.59 = 59분). 값이 없으면 null — 추측하지 않는다
+  for (const t of T) {
+    const m = /^\s*ALTN\/([A-Z]{4})\s+\d{4}\s+(\d{1,2})\.(\d{2})\b/.exec(t);
+    if (m && (!ofp.altn || m[1] === ofp.altn)) { r.altnMin = +m[2] * 60 + +m[3]; break; }
+    if (/^DIST LATITUDE/.test(t.trim())) break;
+  }
 
   let sec = null, cur = null;
   for (let i = s + 1; i < T.length; i++) {

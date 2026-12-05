@@ -30,10 +30,13 @@ export function renderWx(w, ofp, ctx) {
   if (!w || !w.ok) return (w?.warnings?.length ? w.warnings : ['WEATHER BRIEFING을 찾지 못했습니다.']).map(x => `<div class="warn">${esc(x)}</div>`).join('');
   let h = w.warnings.map(x => `<div class="warn">${esc(x)}</div>`).join('');
   h += `<div class="rc-sum chk wx-sum"><span>ETD <b>${fmtZ(ctx.etd, false)}</b> ${esc(ofp.dep || '')}</span><span>ETA <b>${fmtZ(ctx.eta, false)}</b> ${esc(ofp.dest || '')}</span>
-    <span class="note">${fmtZ(ctx.etd)} → ${fmtZ(ctx.eta)} · 이륙시간 입력 시 자동 반영</span></div>`;
+    <span class="note">${fmtZ(ctx.etd)} → ${fmtZ(ctx.eta)}${w.altnMin != null ? ` · ALTN ${esc(ofp.altn || '')} 도착 ${fmtZ(ctx.eta + w.altnMin * 60000, false)}` : ''} · 이륙시간 입력 시 자동 반영</span></div>`;
   h += panel('출발', ofp.dep, w.dep, ctx.etd, 'ETD');
   h += panel('도착', ofp.dest, w.dest, ctx.eta, 'ETA');
-  h += panel('목적지 교체', ofp.altn, w.altn, ctx.eta, 'ETA 기준');
+  const am = w.altnMin;
+  const at = am != null ? ctx.eta + am * 60000 : ctx.eta;
+  h += panel('목적지 교체', ofp.altn, w.altn, at, am != null ? `ETA+${am}분 도착` : 'ETA 기준');
+  if (am == null) h += `<div class="warn">OFP에서 교체공항까지 비행시간(ALTN)을 찾지 못해 ETA 기준으로 표시했습니다.</div>`;
   if (w.extra.length) {
     h += `<details class="panel"><summary class="orig-lbl" style="cursor:pointer">그 외 공항 TAF (${w.extra.length}) — REFILE 공항 등</summary>`
       + w.extra.map(r => `<div class="grp">${esc(r.icao || '')} <span class="note">${esc(r.sec)}</span><span class="ln"></span></div>${tafBlock(r, ctx.eta)}`).join('') + `</details>`;
