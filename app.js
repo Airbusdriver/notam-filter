@@ -25,7 +25,7 @@ import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.min.mjs', import.meta.url).href;
-const APP_VERSION = '1.19.0';
+const APP_VERSION = '1.19.1';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -305,6 +305,7 @@ function mapHooks() {
     detail: mapDetail,
     openList: key => { const n = state.R.notams.find(x => x.key === key); if (!n) return; state.q = n.id; state.tab = 'all'; render(); document.querySelector('#list')?.scrollIntoView({ block: 'start' }); },
     openAirport: () => { state.tab = 'airport'; render(); },
+    setView: v => { state.view = v; store.set('nf.view', v); },
   };
 }
 function mapDetail(id) {
@@ -320,6 +321,8 @@ function mapDetail(id) {
     <ul class="mp-sum">${I.summary.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
     <dl class="meta">${meta.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
     <div class="why">${why}</div>
+    <div class="mp-vw">${[['ko', '해석'], ['raw', '원문'], ['both', '둘 다']].map(([v, t]) => `<button type="button" data-v="${v}" class="${state.view === v ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <article class="card ${a.status} mp-card">${cardBody(n, state.view)}</article>
     <button type="button" class="mp-open" data-k="${esc(n.key)}">목록에서 보기 (전체 탭)</button>`;
 }
 
@@ -448,17 +451,10 @@ function renderList() {
   return h;
 }
 
-function card(n, compactDefault) {
-  const a = n.a;
+// 카드 본문(해석·원문) — 목록 카드와 지도 상세 패널이 같이 쓴다
+function cardBody(n, view) {
   if (n._Ir !== state.R) { n._I = interpret(n, state.R.ctx); n._Ir = state.R; } // 검색 입력 때 재해석 생략
   const I = n._I;
-  const open = state.open.has(n.key), compact = compactDefault && !open;
-  const val = `${n.startTxt} – ${n.endTxt}${n.est ? ' EST' : ''}`;
-  const why = [
-    ...a.reasons.map(r => `<span class="chip">${esc(r)}</span>`),
-    ...a.excl.map(r => `<span class="chip x">${esc(r)}</span>`),
-    ...a.notes.map(r => `<span class="chip nt">${esc(r)}</span>`),
-  ].join('');
   if (!n._D) n._D = decodeBlock(n);
   const mode = settings.koMode || 'auto';
   const tr = mode === 'literal' ? null : trStore.get(n);
@@ -473,12 +469,22 @@ function card(n, compactDefault) {
     <details class="gl" ${state.decOpen ? 'open' : ''}><summary>영문 디코딩 (ICAO·FAA 약어 풀이)</summary><div class="gloss">${n._D}</div></details>
   </div>`;
   const raw = `<div class="orig"><div class="lbl">원문</div><pre>${esc(`${n.startTxt} - ${n.endTxt}${n.est ? ' EST' : ''}  ${n.loc} ${n.id}\n${n.raw}`)}</pre></div>`;
-  const body = state.view === 'ko' ? ko : state.view === 'raw' ? raw : ko + raw;
+  return `<div class="body ${view === 'both' ? 'both' : ''}">${view === 'ko' ? ko : view === 'raw' ? raw : ko + raw}</div>`;
+}
+function card(n, compactDefault) {
+  const a = n.a;
+  const open = state.open.has(n.key), compact = compactDefault && !open;
+  const val = `${n.startTxt} – ${n.endTxt}${n.est ? ' EST' : ''}`;
+  const why = [
+    ...a.reasons.map(r => `<span class="chip">${esc(r)}</span>`),
+    ...a.excl.map(r => `<span class="chip x">${esc(r)}</span>`),
+    ...a.notes.map(r => `<span class="chip nt">${esc(r)}</span>`),
+  ].join('');
   return `<article class="card ${a.status}${compact ? ' compact' : ''}" data-cmp="${compactDefault ? 1 : 0}">
     <div class="ch" data-k="${esc(n.key)}"><span class="pill p-${a.status}">${STATUS_KO[a.status]}</span>
       <span class="nid">${esc(n.loc)} ${esc(n.id)}</span><span class="cat">${esc(CAT_KO[n.cat] || n.cat)}</span><span class="val">${esc(val)}</span></div>
     <div class="why">${why}</div>
-    <div class="body ${state.view === 'both' ? 'both' : ''}">${body}</div>
+    ${cardBody(n, state.view)}
   </article>`;
 }
 
