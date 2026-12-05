@@ -21,7 +21,7 @@ import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.min.mjs', import.meta.url).href;
-const APP_VERSION = '1.13.0';
+const APP_VERSION = '1.14.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -188,6 +188,17 @@ function render() {
 
   const fir = Object.entries(ctx.firWin).filter(([k]) => (ofp.eet || []).some(e => e.fir === k) || k === (ofp.pkgFirs || [])[0])
     .sort((a, b) => a[1][0][0] - b[1][0][0]);
+  // FIR별 NOTAM 개수 (관련·검토 = 경로·FIR 탭에 보이는 건수, 제외는 제외됨 탭)
+  const firCnt = {};
+  for (const n of notams) {
+    if (n.sect !== 'FIR' && n.sect !== 'ENR') continue;
+    const c = firCnt[n.sectIcao] || (firCnt[n.sectIcao] = { rel: 0, rev: 0, exc: 0 });
+    c[n.a.status === 'relevant' ? 'rel' : n.a.status === 'review' ? 'rev' : 'exc']++;
+  }
+  const firChip = ([k, w]) => {
+    const c = firCnt[k] || { rel: 0, rev: 0, exc: 0 }, n = c.rel + c.rev;
+    return `<button type="button" class="chip firchip${n ? '' : ' dim'}" data-fir="${esc(k)}" title="${esc(k)} · 관련 ${c.rel} · 검토 ${c.rev} · 제외 ${c.exc}"><b>${esc(k)}</b> <span class="ft">${w.map(x => fmtZ(x[0], false)).join('/')}</span><span class="fcn ${c.rel ? 'r' : c.rev ? 'v' : ''}">${n}</span></button>`;
+  };
   const tkoSet = validHHMM(state.tko || '');
   const ic = findInitClimb(ofp);
   const plannedZ = ofp.etd != null ? fmtZ(ofp.etd, false).slice(0, 4) : '';
@@ -208,10 +219,14 @@ function render() {
       <span class="kv">비행시간 <b>${ofp.flightMin != null ? `${Math.floor(ofp.flightMin / 60)}:${String(ofp.flightMin % 60).padStart(2, '0')}` : '—'}</b></span>
       ${ic ? `<span class="kv" title="${esc(SEOUL_INIT_CLIMB_SRC)}">INITIAL 상승 <b>FL${ic.fl}</b> <span class="note">${esc(ic.fix)}</span></span>` : ''}
     </div>
-    <div class="firs">${fir.map(([k, w]) => `<span class="chip"><b>${k}</b> ${w.map(x => fmtZ(x[0], false)).join('/')}</span>`).join('')}</div>
     <div class="route">${esc(ofp.item15 || '')}</div>
     <div class="note" style="margin-top:6px">${esc(state.name)} ·${state.readMs ? ` PDF 읽기 ${(state.readMs / 1000).toFixed(1)}초 ·` : ''} 항법점 ${ofp.wpts.length}개 · 항로 ${ofp.airways.size}개 · NOTAM ${notams.length}건 · 판정 ${state.ms}ms · 판정 폭 ${settings.bufferNM}NM · 시간여유 −${settings.before}/+${settings.after}분</div>
   </div>`;
+  // FIR 칩: 본문에는 전체를 줄바꿈으로 보여주고, 아래로 스크롤하면 같은 칩이 한 줄 바(상단 고정)로 따라온다. 누르면 해당 FIR NOTAM으로 이동
+  if (fir.length) {
+    const chips = fir.map(firChip).join('');
+    h += `<div class="firs firs-full" id="firfull">${chips}</div><div class="firbar noprint" id="firbar" hidden><div class="firs">${chips}</div></div>`;
+  }
   h += `<div class="toolbar">
     <div class="tabs" id="tabs">${[['NOTAM', NOTAM_TABS], ['OFP', null]].map(([g, keys]) => {
       const bs = tabs.filter(([k]) => keys ? keys.includes(k) : !NOTAM_TABS.includes(k));
@@ -225,8 +240,10 @@ function render() {
   h += isSr ? `<div id="sr">${renderSr(sr, ctx)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isMel ? `<div id="mel">${renderMel(mel)}</div>` : isInit ? `<div id="init">${renderInit(it, ofp, findInitClimb(ofp))}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx)}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : `<div id="list">${renderList()}</div>`;
   h += `<p class="note noprint" style="margin-top:20px">규칙 기반 자동 분류·해석입니다. 공식 브리핑을 대신하지 않으며, '검토'·'제외' 항목도 최종 확인은 원문으로 하세요. · v${APP_VERSION}/${CORE_VERSION}</p>`;
   el.innerHTML = h;
+  syncStickyTop(); updFirBar();
 
   el.querySelector('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.tab = b.dataset.t; render(); };
+  for (const box of el.querySelectorAll('#firfull, #firbar')) box.onclick = e => { const c = e.target.closest('.firchip'); if (c) goFir(c.dataset.fir); };
   if (isRf) { // FOB 입력: 판정 줄만 다시 그림 (입력 포커스 유지)
     const inp = el.querySelector('#rfFob');
     if (inp) inp.oninput = () => { state.rfFob = inp.value; const tmp = document.createElement('div'); tmp.innerHTML = renderRefile(rf, ctx, notams, state.rfFob); el.querySelector('#rfVerdict').innerHTML = tmp.querySelector('#rfVerdict').innerHTML; };
@@ -248,6 +265,60 @@ function render() {
 }
 
 function refreshList() { $('#list').innerHTML = renderList(); bindCards(); }
+
+/* ---------- FIR 칩 이동 · 상단 고정 · 맨 위로 ---------- */
+// 고정 칩 바가 헤더 바로 아래에 붙도록 헤더 높이를 CSS 변수로 전달
+function syncStickyTop() {
+  const hd = document.querySelector('header');
+  if (hd) document.documentElement.style.setProperty('--hdrH', hd.offsetHeight + 'px');
+}
+// 본문의 FIR 칩이 헤더 위로 스크롤돼 사라지면 한 줄 고정 바를 보여준다
+function updFirBar() {
+  const full = document.getElementById('firfull'), bar = document.getElementById('firbar');
+  if (!bar) return;
+  const hd = document.querySelector('header');
+  bar.hidden = !(full && full.getBoundingClientRect().bottom <= (hd ? hd.offsetHeight : 0));
+  if (!bar.hidden && pendingFir) { centerFirChip(pendingFir); pendingFir = null; }
+}
+let pendingFir = null; // 바가 아직 숨겨져 있을 때 눌렀으면, 나타나는 순간 해당 칩을 가운데로
+function centerFirChip(k) { // 한 줄 바는 가로 스크롤이므로 누른 칩이 가운데 오도록 맞춘다
+  const bar = document.getElementById('firbar'); if (!bar || bar.hidden) return false;
+  const strip = bar.querySelector('.firs'), c = [...strip.children].find(x => x.dataset.fir === k); if (!c) return false;
+  const r = c.getBoundingClientRect(), s = strip.getBoundingClientRect();
+  strip.scrollLeft += (r.left + r.width / 2) - (s.left + s.width / 2);
+  return true;
+}
+function firBarHeight() { // 숨겨져 있어도 높이를 잰다
+  const b = document.getElementById('firbar'); if (!b) return 0;
+  const was = b.hidden; b.hidden = false; const h = b.offsetHeight; b.hidden = was; return h;
+}
+function findFirGroup(k) { return [...document.querySelectorAll('#list .grp[data-fir]')].find(g => g.dataset.fir === k); }
+function scrollToFir(g, k) {
+  const hd = document.querySelector('header');
+  const off = (hd ? hd.offsetHeight : 0) + firBarHeight() + 8;
+  scrollTo({ top: Math.max(0, g.getBoundingClientRect().top + scrollY - off), behavior: 'smooth' });
+  if (!centerFirChip(k)) { pendingFir = k; setTimeout(() => { pendingFir = null; }, 2000); }
+}
+function goFir(k) {
+  const mine = state.R.notams.filter(n => (n.sect === 'FIR' || n.sect === 'ENR') && n.sectIcao === k);
+  let g = NOTAM_TABS.includes(state.tab) ? findFirGroup(k) : null;
+  if (!g) { // 현재 탭에 없으면: 관련·검토가 있으면 경로·FIR 탭, 제외뿐이면 제외됨 탭으로 이동
+    const to = mine.some(n => n.a.status !== 'excluded') ? 'route' : mine.length ? 'excluded' : null;
+    if (!to) return; // NOTAM이 전혀 없는 FIR
+    state.tab = to; render(); g = findFirGroup(k);
+    if (!g && state.q) { state.q = ''; render(); g = findFirGroup(k); } // 검색어 때문에 가려진 경우
+  }
+  if (g) scrollToFir(g, k);
+}
+addEventListener('resize', () => { syncStickyTop(); updFirBar(); });
+addEventListener('orientationchange', () => { syncStickyTop(); updFirBar(); });
+{
+  const toTop = $('#toTop');
+  let tick = false;
+  const upd = () => { tick = false; toTop.hidden = scrollY < 400; updFirBar(); };
+  addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(upd); } }, { passive: true });
+  toTop.onclick = () => scrollTo({ top: 0, behavior: 'smooth' });
+}
 function bindCards() {
   document.querySelectorAll('.card.compact .ch, .card .ch[data-k]').forEach(ch => ch.onclick = () => {
     const k = ch.dataset.k; if (state.open.has(k)) state.open.delete(k); else state.open.add(k);
@@ -288,7 +359,7 @@ function renderList() {
     const [sect, icao] = k.split('|');
     const n0 = arr[0];
     const win = sect === 'FIR' && ctx.firWin[icao] ? ` · ${ctx.firWin[icao].map(w => `${fmtZ(w[0], false)}–${fmtZ(w[1], false)}`).join(', ')}` : '';
-    h += `<div class="grp">${sect === 'FIR' ? 'FIR' : sectKo(sect)} ${esc(icao)} <span style="font-weight:400">${esc(n0.sectName || '')}${win}</span><span class="ln"></span>${arr.length}</div>`;
+    h += `<div class="grp"${sect === 'FIR' ? ` data-fir="${esc(icao)}"` : ''}>${sect === 'FIR' ? 'FIR' : sectKo(sect)} ${esc(icao)} <span style="font-weight:400">${esc(n0.sectName || '')}${win}</span><span class="ln"></span>${arr.length}</div>`;
     const compactDefault = state.tab === 'excluded' || (state.tab === 'alt' && n0.sect === 'ERA') || (state.tab === 'all' && n0.a.status === 'excluded');
     for (const n of arr) h += card(n, compactDefault);
   }
