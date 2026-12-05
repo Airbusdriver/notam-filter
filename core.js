@@ -345,7 +345,7 @@ export function distNM(a, b) {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLon / 2) ** 2;
   return 2 * EARTH_NM * Math.asin(Math.min(1, Math.sqrt(h)));
 }
-function interpGC(a, b, f) {
+export function interpGC(a, b, f) {
   const d = distNM(a, b) / EARTH_NM; if (d < 1e-9) return [a[0], a[1]];
   const A = Math.sin((1 - f) * d) / Math.sin(d), B = Math.sin(f * d) / Math.sin(d);
   const [la1, lo1, la2, lo2] = [rad(a[0]), rad(a[1]), rad(b[0]), rad(b[1])];
