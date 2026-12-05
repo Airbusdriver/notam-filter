@@ -20,7 +20,7 @@
 ## 저장소와 배포
 - 저장소: https://github.com/Airbusdriver/notam-filter (main 브랜치 루트)
 - 웹 주소: https://airbusdriver.github.io/notam-filter/
-- 현재 버전: v1.16.1 (2026-12-05, FPL EET 읽기 수정) — v1.16.0 출발·도착·교체 탭 ETD/ETA/교체공항 ETA 고정 칩, v1.14.1 탭 줄 순서 OFP(위)→NOTAM(아래), v1.14.0 FIR 칩 이동·개수 뱃지·상단 고정·맨 위로 버튼, v1.13.1 INIT 순항고도 FPL 15항 기준 / 이전 v1.12.1 (2026-11-20) — 탭을 NOTAM / OFP 두 줄로 정리 (v1.12.0 SR 탭, v1.11.3 아이콘 OFP, v1.11.2 앱 이름 "OFP SUMMARY", 저장소·주소는 notam-filter 그대로)
+- 현재 버전: v1.17.0 (2026-12-05, NOTAM 그룹 머리 접기/펼치기) — v1.16.1 FPL EET 읽기 수정, v1.16.0 출발·도착·교체 탭 ETD/ETA/교체공항 ETA 고정 칩, v1.14.1 탭 줄 순서 OFP(위)→NOTAM(아래), v1.14.0 FIR 칩 이동·개수 뱃지·상단 고정·맨 위로 버튼, v1.13.1 INIT 순항고도 FPL 15항 기준 / 이전 v1.12.1 (2026-11-20) — 탭을 NOTAM / OFP 두 줄로 정리 (v1.12.0 SR 탭, v1.11.3 아이콘 OFP, v1.11.2 앱 이름 "OFP SUMMARY", 저장소·주소는 notam-filter 그대로)
 - 오프라인 주의: 주소는 반드시 끝에 / 를 붙인 https://airbusdriver.github.io/notam-filter/ 로 연다. / 없는 주소는 서비스워커 범위 밖이라 오프라인에서 열리지 않는다(GitHub 리디렉트가 온라인에서만 동작).
 - **반영 방식(사용자 결정):** 앱 동작에 영향이 없는 변경(CLAUDE.md·README·.gitignore 등 문서·설정)은 PR 없이 main에 바로 올린다. 앱 코드(HTML·JS·sw.js 등)를 바꾸는 변경은 브랜치에서 PR을 열어 사용자 확인을 받은 뒤 합친다.
 - **업데이트 규칙:** 파일을 수정하면 `sw.js`의 `VERSION` 값을 올려야 설치된 홈 화면 앱이 새 버전을 받는다. 새 파일은 `sw.js`의 `FILES`에도 추가한다.
@@ -45,6 +45,7 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식)를 열면 FPL
 - 칩을 누르면 해당 FIR NOTAM 그룹으로 스크롤. 현재 탭에 없으면 경로·FIR 탭, 제외된 NOTAM만 있으면 제외됨 탭으로 이동, 전혀 없으면 이동하지 않는다. OFP 탭에서 눌러도 동작
 - 본문 칩이 화면 위로 사라지면 한 줄짜리 고정 바(가로 스크롤)가 헤더 아래에 따라오고, 누른 칩이 가운데로 온다. 400px 이상 스크롤하면 오른쪽 아래 '맨 위로' 버튼. 인쇄 때는 고정 바·버튼 숨김
 - **출발·도착·교체 탭**에서는 FIR 칩 대신 `ETD 출발공항` · `ETA 도착공항` · `ALTN ETA 교체공항` 칩을 헤더 아래에 고정(sticky)한다. 이륙시간 입력이 반영된다. ALTN ETA = ETA + OFP 연료표 `ALTN/xxxx` 비행시간(WX 탭과 같은 값, wx.js의 altnMin). 값이 없으면 `—`로 흐리게(추측하지 않음)
+- **그룹 접기/펼치기(v1.17.0):** NOTAM 목록의 그룹 머리(FIR·공항)를 누르면 그 그룹 카드를 접고 펼친다(▾/▸, 높이 44px, 개수는 접어도 표시). 접은 상태는 탭마다 따로 기억하고(state.grpClosed, 키 `탭|그룹`) 새 OFP를 열면 초기화. 접힌 FIR을 FIR 칩으로 이동하면 자동으로 펼친다. 검색 중에는 전부 펼쳐 보이고 접기는 비활성, 인쇄할 때는 모두 펼친다(beforeprint/afterprint). Enter·Space로도 동작
 - **EET 읽기 규칙(v1.16.1):** EET/ 항목에는 FIR 코드 외에 지점 이름(EMRON0200)·좌표(160E0252)·ADIZ0820 같은 항목이 섞인다. 다음 18항 키워드(SEL/ RMK/ …) 앞까지 전부 읽고, FIR 시간창에는 영문 4글자 코드만 쓴다(ADIZ는 제외). 지점·좌표 항목에서 읽기를 멈추면 뒤쪽 FIR이 빠진다
 
 ## 메인 정보줄 (v1.8.1 ~ v1.11.0)
@@ -173,6 +174,7 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식)를 열면 FPL
   - AAR204: 58구간, 최대 SR 7 (TATAM · BEKEN · ADNAP · 40E80 · ETP2 · 39N60). 5 이상 6구간 — LESBU→BUSKO · IGOBI→TATAM · SDE→BEKEN · OATIS→EMRON · 40E70→40E80 · 40N70→39N60
   - 이륙시간 입력칸이 NOTAM 이외 탭(항로 대조~SR)에서 동작하지 않던 문제 수정 (v1.12.0)
 - v1.15.0 WX (AAR511 RKSI→LEBL 04DEC, ALTN LEMD): ETD 0300Z · ETA 1709Z. 출발 RKSI BECMG 0402/0404 강조, 도착 LEBL·교체 LEMD는 기본 문구 외 모두 완료(TEMPO·PROB 흐림). 그 외 LIRF·LIPZ
+- v1.17.0 그룹 접기 (AAR204 경로·FIR 5그룹 6·9·13·3·13건): 접은 그룹 카드 0장, 머리 위치 변화 0px, 탭 왕복 후 유지, 접힌 RJJJ를 FIR 칩으로 이동하면 펼침, 검색(GPS) 중 전체 펼침 후 복귀, 공항 탭(RKSI 6 · KLAX 43 · KONT 22) 동작
 - v1.16.1 FIR 칩 (AAR204 RKSI→KLAX 14NOV26, 원본 64쪽 PDF): 칩 5개 RKRR 1230Z · RJJJ 1309Z · KZAK 1549Z · KZOA 2109Z · KZLA 2148Z (패키지 `FIR:` 줄과 일치, EET RJJJ0039·KZAK0319·KZOA0839·KZLA0918과 일치). 경로·FIR 탭 44 = 6+9+13+3+13. 수정 전에는 RKRR·RJJJ 두 개뿐이었음
 - v1.16.0 출발·도착·교체 칩 (AAR204): ETD RKSI 1230Z · ETA KLAX 2220Z · ALTN ETA KONT 2242Z(ALTN/KONT 00.22). AAR541 기본 ETA 1529Z → ALTN ETA EDFH 1548Z, 이륙 0610 입력 시 ETD 0610 · ETA 1914Z · ALTN ETA 1933Z
 - v1.11.0 이륙시간 입력 (AAR541): 기본 ETA 1529Z. 이륙 0610 입력 시 ETA 1914Z · RKRR 0610Z · ZSHA 0634Z…, FIR NOTAM 관련 8→6. 잘못된 값(2575)은 빨간 칸, 계산 미반영.
