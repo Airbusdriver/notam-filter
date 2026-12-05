@@ -36,7 +36,7 @@
 OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식)를 열면 FPL 항로, navlog 지점, 좌표 구역, FIR 진입시각(EET), 통과 고도, D) 운용시간으로 NOTAM을 관련 / 검토 / 제외로 나누고, 원문과 해석을 함께 보여준다. 처리는 모두 기기 안(iPad Safari·Chrome)에서 오프라인으로 한다.
 
 ### 탭 순서
-경로·FIR / 출발·도착·교체 / REFILE·ERA / 제외됨 / 전체 / 항로 대조 / MEL/CDL / INIT / FUEL & LOAD / (EDTO) / (REFILE 연료) / SR
+경로·FIR / 출발·도착·교체 / REFILE·ERA / 제외됨 / 전체 / 항로 대조 / MEL/CDL / WX / INIT / FUEL & LOAD / (EDTO) / (REFILE 연료) / SR
 (EDTO·REFILE 탭은 해당 비행일 때만 보인다. SR 탭은 항상 맨 오른쪽)
 - 화면 배치(v1.12.1): 탭을 두 줄로 나눈다 — NOTAM 줄(경로·FIR ~ 전체), OFP 줄(항로 대조 ~ SR). 줄마다 칸 너비 균등, 탭 이름 아래에 숫자, 버튼 높이 50px(터치). 폭 640px 이하에서는 4열로 줄바꿈
 
@@ -76,6 +76,13 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식)를 열면 FPL
 - 디스패치 노트 중 MEL/CDL 문장(예: CHECKED ABOVE MEL (NO RESTRICTION ON FLIGHT PLANNING))도 함께 보여준다.
 - OFP가 설명을 약 40자에서 잘라 출력하므로, 설명이 36자 이상이거나 따옴표·괄호 짝이 맞지 않으면 "끝 잘림?"으로 표시한다. 잘린 문구는 추측해서 채우지 않는다.
 - 항목이 없거나 NIL이면 "MEL / CDL 항목 없음 (NIL)", 머리 자체가 없으면 경고한다. 탭 숫자 = 항목 수
+
+## WX 탭 (v1.15.0, wx.js · wx-view.js) — MEL/CDL과 INIT 사이
+- 출처: OFP "WEATHER BRIEFING"의 DEPARTURE / ARRIVAL / ALTERNATE WEATHER 아래 TAF (ENROUTE는 제외). OFP에는 METAR가 없어 TAF만 보여준다(METAR/SPECI가 있으면 파서가 읽도록 해 둠)
+- 공항: 머리의 출발·도착·ALTN/xxxx ICAO로 찾는다. 그 외 공항(REFILE 공항 등)은 접힌 "그 외 공항 TAF"에 둔다
+- 맨 위에 ETD·ETA(이륙시간 입력 반영, ctx.etd/ctx.eta). 출발은 ETD, 도착·교체는 ETA 시각 기준으로 TAF 변화 그룹(BECMG/TEMPO/PROB/FM)에서 그 시각에 유효한 줄을 강조하고 ±60분 이내 줄은 표시한다. 예보 내용은 해석하지 않고 원문 그대로 둔다
+- 기준 시각이 TAF 유효기간 밖이면 경고. 완료된 BECMG·FM은 상태가 이어지므로 흐리게 하지 않는다
+- 탭 숫자: ✓ / 확인(경고 있음) / ?
 
 ## INIT 탭 (v1.7.x, init.js · init-view.js) — FUEL & LOAD 탭 왼쪽
 - A350 FMS ACTIVE/INIT 페이지 배치대로 표시한다.
@@ -158,6 +165,7 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식)를 열면 FPL
   - AAR541: 154구간, 최대 SR 7 AGAVO→IKEKA. 5 이상 3구간 — AGAVO→IKEKA(7) · SEBLI→HCH(WEH 6 · FZ 6 · TEKAM 5 · HCH 5) · PIGAL→TIRBA(5). 이륙 0610 입력 시 IKEKA ETO 0640Z
   - AAR204: 58구간, 최대 SR 7 (TATAM · BEKEN · ADNAP · 40E80 · ETP2 · 39N60). 5 이상 6구간 — LESBU→BUSKO · IGOBI→TATAM · SDE→BEKEN · OATIS→EMRON · 40E70→40E80 · 40N70→39N60
   - 이륙시간 입력칸이 NOTAM 이외 탭(항로 대조~SR)에서 동작하지 않던 문제 수정 (v1.12.0)
+- v1.15.0 WX (AAR511 RKSI→LEBL 04DEC, ALTN LEMD): ETD 0300Z · ETA 1709Z. 출발 RKSI BECMG 0402/0404 강조, 도착 LEBL·교체 LEMD는 기본 문구 외 모두 완료(TEMPO·PROB 흐림). 그 외 LIRF·LIPZ
 - v1.11.0 이륙시간 입력 (AAR541): 기본 ETA 1529Z. 이륙 0610 입력 시 ETA 1914Z · RKRR 0610Z · ZSHA 0634Z…, FIR NOTAM 관련 8→6. 잘못된 값(2575)은 빨간 칸, 계산 미반영.
 
 ## 앞으로 할 것
