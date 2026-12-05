@@ -21,7 +21,7 @@ import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.min.mjs', import.meta.url).href;
-const APP_VERSION = '1.14.0';
+const APP_VERSION = '1.14.1';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -228,7 +228,7 @@ function render() {
     h += `<div class="firs firs-full" id="firfull">${chips}</div><div class="firbar noprint" id="firbar" hidden><div class="firs">${chips}</div></div>`;
   }
   h += `<div class="toolbar">
-    <div class="tabs" id="tabs">${[['NOTAM', NOTAM_TABS], ['OFP', null]].map(([g, keys]) => {
+    <div class="tabs" id="tabs">${[['OFP', null], ['NOTAM', NOTAM_TABS]].map(([g, keys]) => {
       const bs = tabs.filter(([k]) => keys ? keys.includes(k) : !NOTAM_TABS.includes(k));
       return `<div class="tabrow"><span class="tabgrp">${g}</span><div class="tabbtns">${bs.map(([k, l]) => `<button data-t="${k}" class="${state.tab === k ? 'on' : ''}${k === 'rte' && rcBad ? ' rc-alert' : ''}"><span class="tl">${l}</span><span class="n">${tabN[k] ?? ''}</span></button>`).join('')}</div></div>`;
     }).join('')}</div>
