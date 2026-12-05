@@ -18,6 +18,7 @@ import { renderRefile } from './refile-view.js';
 import { parseSr } from './sr.js';
 import { renderSr } from './sr-view.js';
 import { buildMap } from './map.js';
+import { airName } from './airnames.js';
 import { renderMap, bindMap } from './map-view.js';
 import { interpret, CAT_KO, esc, sectKo } from './interp.js';
 import { decodeEN } from './decode.js';
@@ -25,7 +26,7 @@ import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.min.mjs', import.meta.url).href;
-const APP_VERSION = '1.19.1';
+const APP_VERSION = '1.20.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -166,6 +167,15 @@ function tabOf(n) {
   return 'alt';
 }
 
+
+// 출발·도착·교체 공항 이름줄 (PA 책자 공항 공식명칭, 한국어 / 영어 순). 이름표에 없는 공항은 ICAO만 표시(추측하지 않음)
+function airLine(lbl, icao) {
+  if (!icao) return '';
+  const n = airName(icao);
+  const nm = n ? `${esc(n.ko)} / ${esc(n.en)}${n.book ? '' : ' <span class="chip nobook" title="PA 책자에 없는 공항 — 일반 지식으로 채운 이름이라 참고용입니다">책자 외</span>'}` : '<span class="note">이름표에 없는 공항</span>';
+  return `<div class="apn"><span class="apl">${lbl}</span> <b class="apc">${esc(icao)}</b> <span class="apname">${nm}</span></div>`;
+}
+
 function render() {
   const { ofp, notams, ctx, sections } = state.R;
   const el = $('#result');
@@ -225,6 +235,7 @@ function render() {
       ${(ofp.flightType || []).map(t => `<span class="ftype">${esc(t)}</span>`).join('')}
       ${(state.mel && state.mel.reg) ? `<span class="reg" title="항공기 등록부호 (DISPATCH RELEASE)">${esc(state.mel.reg)}</span>` : ''}
     </div>
+    <div class="apnames">${airLine('출발', ofp.dep)}${airLine('도착', ofp.dest)}${airLine('교체', ofp.altn)}</div>
     <div class="flt sub">
       <span class="kv">날짜 <b>${ofp.date != null ? fmtZ(ofp.date).slice(0, 5) + String(new Date(ofp.date).getUTCFullYear()).slice(2) : '—'}</b></span>
       <span class="kv">ETD <b>${ofp.etd != null ? fmtZ(ofp.etd, false) : '—'}</b></span>
